@@ -1,5 +1,5 @@
-import nodemailer from 'nodemailer';
-import { createClient } from '@supabase/supabase-js';
+import nodemailer from "nodemailer";
+import { createClient } from "@supabase/supabase-js";
 
 interface RegistrationData {
   recipientEmail: string;
@@ -27,7 +27,7 @@ interface SubmissionData {
 }
 
 interface RequestBody {
-  type: 'registration_confirmation' | 'submission_confirmation';
+  type: "registration_confirmation" | "submission_confirmation";
   data: RegistrationData | SubmissionData;
 }
 
@@ -39,7 +39,10 @@ const SUBMISSION_PIXELS = 20;
 const APPROVAL_PIXELS = 50;
 const MAX_PAYLOAD_BYTES = 64 * 1024; // 64 KB
 
-const APP_URL = (process.env.APP_URL || 'https://pixelminds.tech').replace(/\/+$/, '');
+const APP_URL = (process.env.APP_URL || "https://pixel-minds.tech").replace(
+  /\/+$/,
+  "",
+);
 
 const ALLOWED_ORIGIN_PATTERNS = [
   /^https:\/\/(www\.)?pixelminds\.tech$/,
@@ -52,56 +55,62 @@ const ALLOWED_ORIGIN_PATTERNS = [
 ];
 
 function isAllowedOrigin(origin: string): boolean {
-  if (!origin || typeof origin !== 'string') return false;
+  if (!origin || typeof origin !== "string") return false;
   return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin.trim()));
 }
 
 function isValidSafeUrl(url: string): boolean {
-  if (typeof url !== 'string' || url.length > 500) return false;
+  if (typeof url !== "string" || url.length > 500) return false;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
   }
 }
 
 function escapeHtml(str: any): string {
-  if (typeof str !== 'string') return '';
+  if (typeof str !== "string") return "";
   return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function getClientIp(req: any): string {
-  const vercelForwarded = req.headers['x-vercel-forwarded-for'];
-  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
-    return vercelForwarded.split(',')[0].trim();
+  const vercelForwarded = req.headers["x-vercel-forwarded-for"];
+  if (typeof vercelForwarded === "string" && vercelForwarded.trim()) {
+    return vercelForwarded.split(",")[0].trim();
   }
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    return forwarded.split(",")[0].trim();
   }
-  return req.socket?.remoteAddress || 'unknown';
+  return req.socket?.remoteAddress || "unknown";
 }
 
 async function checkRateLimit(
   adminClient: any,
-  userId: string
+  userId: string,
 ): Promise<{ allowed: boolean; error?: string }> {
   try {
-    const { data, error } = await adminClient.rpc('check_and_increment_rate_limit', {
-      p_user_id: userId,
-      p_action: 'send_email',
-      p_max_requests: 5,
-      p_window_seconds: 600
-    });
+    const { data, error } = await adminClient.rpc(
+      "check_and_increment_rate_limit",
+      {
+        p_user_id: userId,
+        p_action: "send_email",
+        p_max_requests: 5,
+        p_window_seconds: 600,
+      },
+    );
 
     if (error) {
-      console.error('[send-email] Persistent rate limit RPC error:', error.message);
+      console.error(
+        "[send-email] Persistent rate limit RPC error:",
+        error.message,
+      );
       return { allowed: false, error: error.message };
     }
 
@@ -111,8 +120,11 @@ async function checkRateLimit(
 
     return { allowed: true };
   } catch (err: any) {
-    console.error('[send-email] Persistent rate limit check exception:', err);
-    return { allowed: false, error: err?.message || 'Rate limit service failure' };
+    console.error("[send-email] Persistent rate limit check exception:", err);
+    return {
+      allowed: false,
+      error: err?.message || "Rate limit service failure",
+    };
   }
 }
 
@@ -121,12 +133,12 @@ async function checkRateLimit(
 // ============================================================================
 
 function buildRegistrationHtml(data: RegistrationData): string {
-  const name = escapeHtml(data.recipientName || 'Builder');
-  const title = escapeHtml(data.opportunityTitle || 'Opportunity');
-  const organizer = escapeHtml(data.organizer || 'Official Host');
-  const category = escapeHtml(data.category || 'Competitions');
-  const mode = escapeHtml(data.mode || 'Online');
-  const deadline = escapeHtml(data.deadline || 'Closing Soon');
+  const name = escapeHtml(data.recipientName || "Builder");
+  const title = escapeHtml(data.opportunityTitle || "Opportunity");
+  const organizer = escapeHtml(data.organizer || "Official Host");
+  const category = escapeHtml(data.category || "Competitions");
+  const mode = escapeHtml(data.mode || "Online");
+  const deadline = escapeHtml(data.deadline || "Closing Soon");
   const recipientEmail = escapeHtml(data.recipientEmail);
   const year = new Date().getFullYear();
 
@@ -249,12 +261,12 @@ function buildRegistrationHtml(data: RegistrationData): string {
 }
 
 function buildSubmissionHtml(data: SubmissionData): string {
-  const name = escapeHtml(data.recipientName || 'Builder');
-  const title = escapeHtml(data.opportunityTitle || 'Opportunity');
-  const organizer = escapeHtml(data.organizer || 'Community Contributor');
-  const category = escapeHtml(data.category || 'Opportunities');
-  const mode = escapeHtml(data.mode || 'Online');
-  const deadline = escapeHtml(data.deadline || 'Closing Soon');
+  const name = escapeHtml(data.recipientName || "Builder");
+  const title = escapeHtml(data.opportunityTitle || "Opportunity");
+  const organizer = escapeHtml(data.organizer || "Community Contributor");
+  const category = escapeHtml(data.category || "Opportunities");
+  const mode = escapeHtml(data.mode || "Online");
+  const deadline = escapeHtml(data.deadline || "Closing Soon");
   const submissionReward = SUBMISSION_PIXELS;
   const approvalReward = APPROVAL_PIXELS;
   const recipientEmail = escapeHtml(data.recipientEmail);
@@ -386,35 +398,45 @@ function buildSubmissionHtml(data: SubmissionData): string {
 
 export default async function handler(req: any, res: any) {
   // 1. Strict CORS Validation
-  const origin = req.headers['origin'] || req.headers['Origin'] || '';
-  if (typeof origin === 'string' && isAllowedOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
+  const origin = req.headers["origin"] || req.headers["Origin"] || "";
+  if (typeof origin === "string" && isAllowedOrigin(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
   }
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Max-Age', '86400');
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Max-Age", "86400");
 
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return res.status(204).end();
   }
 
-  if (req.method !== 'POST') {
-    return res.status(405).json({ success: false, error: 'Method not allowed. Use POST.' });
+  if (req.method !== "POST") {
+    return res
+      .status(405)
+      .json({ success: false, error: "Method not allowed. Use POST." });
   }
 
   // 2. Payload size validation (max 64 KB)
-  const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_PAYLOAD_BYTES) {
-    return res.status(413).json({ success: false, error: 'Payload too large. Maximum size is 64KB.' });
+  const rawBody =
+    typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_PAYLOAD_BYTES) {
+    return res
+      .status(413)
+      .json({
+        success: false,
+        error: "Payload too large. Maximum size is 64KB.",
+      });
   }
 
   try {
     let body: RequestBody;
     try {
-      body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
     } catch {
-      return res.status(400).json({ success: false, error: 'Invalid JSON request payload.' });
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid JSON request payload." });
     }
 
     const { type, data } = body || {};
@@ -423,73 +445,148 @@ export default async function handler(req: any, res: any) {
     if (!type || !data || !data.recipientEmail) {
       return res.status(400).json({
         success: false,
-        error: 'Missing required fields: type and data.recipientEmail are required.'
+        error:
+          "Missing required fields: type and data.recipientEmail are required.",
       });
     }
 
-    if (type !== 'registration_confirmation' && type !== 'submission_confirmation') {
+    if (
+      type !== "registration_confirmation" &&
+      type !== "submission_confirmation"
+    ) {
       return res.status(400).json({
         success: false,
-        error: `Invalid email notification type: ${type}`
+        error: `Invalid email notification type: ${type}`,
       });
     }
 
-    const recipientEmail = typeof data.recipientEmail === 'string' ? data.recipientEmail.trim().toLowerCase() : '';
-    if (!recipientEmail || recipientEmail.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
-      return res.status(400).json({ success: false, error: 'Invalid recipient email format or length exceeds 100 characters.' });
+    const recipientEmail =
+      typeof data.recipientEmail === "string"
+        ? data.recipientEmail.trim().toLowerCase()
+        : "";
+    if (
+      !recipientEmail ||
+      recipientEmail.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)
+    ) {
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error:
+            "Invalid recipient email format or length exceeds 100 characters.",
+        });
     }
 
-    if (!data.opportunityTitle || typeof data.opportunityTitle !== 'string' || data.opportunityTitle.trim().length === 0) {
-      return res.status(400).json({ success: false, error: 'Opportunity title is required.' });
+    if (
+      !data.opportunityTitle ||
+      typeof data.opportunityTitle !== "string" ||
+      data.opportunityTitle.trim().length === 0
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Opportunity title is required." });
     }
 
     if (data.opportunityTitle.length > 150) {
-      return res.status(400).json({ success: false, error: 'Opportunity title exceeds maximum length (150).' });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error: "Opportunity title exceeds maximum length (150).",
+        });
     }
 
-    if (data.recipientName && (typeof data.recipientName !== 'string' || data.recipientName.length > 100)) {
-      return res.status(400).json({ success: false, error: 'Recipient name exceeds maximum length (100).' });
+    if (
+      data.recipientName &&
+      (typeof data.recipientName !== "string" ||
+        data.recipientName.length > 100)
+    ) {
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error: "Recipient name exceeds maximum length (100).",
+        });
     }
 
-    if (data.organizer && (typeof data.organizer !== 'string' || data.organizer.length > 100)) {
-      return res.status(400).json({ success: false, error: 'Organizer exceeds maximum length (100).' });
+    if (
+      data.organizer &&
+      (typeof data.organizer !== "string" || data.organizer.length > 100)
+    ) {
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error: "Organizer exceeds maximum length (100).",
+        });
     }
 
-    if (data.category && (typeof data.category !== 'string' || data.category.length > 50)) {
-      return res.status(400).json({ success: false, error: 'Category exceeds maximum length (50).' });
+    if (
+      data.category &&
+      (typeof data.category !== "string" || data.category.length > 50)
+    ) {
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error: "Category exceeds maximum length (50).",
+        });
     }
 
-    if (data.mode && (typeof data.mode !== 'string' || data.mode.length > 30)) {
-      return res.status(400).json({ success: false, error: 'Mode exceeds maximum length (30).' });
+    if (data.mode && (typeof data.mode !== "string" || data.mode.length > 30)) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Mode exceeds maximum length (30)." });
     }
 
-    if (data.deadline && (typeof data.deadline !== 'string' || data.deadline.length > 50)) {
-      return res.status(400).json({ success: false, error: 'Deadline exceeds maximum length (50).' });
+    if (
+      data.deadline &&
+      (typeof data.deadline !== "string" || data.deadline.length > 50)
+    ) {
+      return res
+        .status(400)
+        .json({
+          success: false,
+          error: "Deadline exceeds maximum length (50).",
+        });
     }
 
-    if ('officialUrl' in data && data.officialUrl) {
+    if ("officialUrl" in data && data.officialUrl) {
       if (!isValidSafeUrl(data.officialUrl)) {
-        return res.status(400).json({ success: false, error: 'Official URL must be a valid http or https URL under 500 characters.' });
+        return res
+          .status(400)
+          .json({
+            success: false,
+            error:
+              "Official URL must be a valid http or https URL under 500 characters.",
+          });
       }
     }
 
     // 4. Authentication Verification with Supabase
-    const authHeader = req.headers['authorization'] || req.headers['Authorization'];
-    if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    const authHeader =
+      req.headers["authorization"] || req.headers["Authorization"];
+    if (
+      !authHeader ||
+      typeof authHeader !== "string" ||
+      !authHeader.startsWith("Bearer ")
+    ) {
       return res.status(401).json({
         success: false,
-        error: 'Unauthorized: Missing or invalid authentication token.'
+        error: "Unauthorized: Missing or invalid authentication token.",
       });
     }
 
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!token) {
-      return res.status(401).json({ success: false, error: 'Unauthorized: Empty token.' });
+      return res
+        .status(401)
+        .json({ success: false, error: "Unauthorized: Empty token." });
     }
 
     const supabaseUrl =
-      process.env.SUPABASE_URL ||
-      process.env.VITE_SUPABASE_URL;
+      process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 
     const supabaseAnonKey =
       process.env.SUPABASE_ANON_KEY ||
@@ -499,37 +596,42 @@ export default async function handler(req: any, res: any) {
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-      console.error('[send-email] Server authentication config missing (SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY).');
+      console.error(
+        "[send-email] Server authentication config missing (SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY).",
+      );
       return res.status(500).json({
         success: false,
-        error: 'Server security configuration missing: SUPABASE_SERVICE_ROLE_KEY is required.'
+        error:
+          "Server security configuration missing: SUPABASE_SERVICE_ROLE_KEY is required.",
       });
     }
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: false,
-        autoRefreshToken: false
+        autoRefreshToken: false,
       },
       global: {
         headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
+          Authorization: `Bearer ${token}`,
+        },
+      },
     });
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
       auth: {
         persistSession: false,
-        autoRefreshToken: false
-      }
+        autoRefreshToken: false,
+      },
     });
 
-    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser(token);
     if (authError || !authData?.user) {
       return res.status(401).json({
         success: false,
-        error: 'Unauthorized: Invalid, expired, or revoked authentication session.'
+        error:
+          "Unauthorized: Invalid, expired, or revoked authentication session.",
       });
     }
 
@@ -540,62 +642,72 @@ export default async function handler(req: any, res: any) {
     if (!authenticatedEmail || recipientEmail !== authenticatedEmail) {
       return res.status(403).json({
         success: false,
-        error: 'Forbidden: You can only dispatch notifications to your own verified account email.'
+        error:
+          "Forbidden: You can only dispatch notifications to your own verified account email.",
       });
     }
 
     // 6. Account Status Verification: Block suspended accounts
     const { data: profileData, error: profileError } = await supabaseAdmin
-      .from('profiles')
-      .select('is_suspended')
-      .eq('id', authenticatedUser.id)
+      .from("profiles")
+      .select("is_suspended")
+      .eq("id", authenticatedUser.id)
       .maybeSingle();
 
     if (profileError) {
-      console.error('[send-email] Profile status verification error:', profileError.message);
+      console.error(
+        "[send-email] Profile status verification error:",
+        profileError.message,
+      );
       return res.status(503).json({
         success: false,
-        error: 'Service temporarily unavailable: Unable to verify account status.'
+        error:
+          "Service temporarily unavailable: Unable to verify account status.",
       });
     }
 
     if (profileData?.is_suspended === true) {
       return res.status(403).json({
         success: false,
-        error: 'Forbidden: Your account has been suspended.'
+        error: "Forbidden: Your account has been suspended.",
       });
     }
 
     // 7. Rate Limiting Protection (enforced via server-side service role RPC)
-    const rateLimitResult = await checkRateLimit(supabaseAdmin, authenticatedUser.id);
+    const rateLimitResult = await checkRateLimit(
+      supabaseAdmin,
+      authenticatedUser.id,
+    );
     if (!rateLimitResult.allowed) {
       if (rateLimitResult.error) {
         // Fail closed on rate limit RPC errors
         return res.status(503).json({
           success: false,
-          error: 'Service temporarily unavailable: Rate limit check failed.'
+          error: "Service temporarily unavailable: Rate limit check failed.",
         });
       }
       return res.status(429).json({
         success: false,
-        error: 'Rate limit exceeded: You have sent too many notification requests. Please wait a few minutes.'
+        error:
+          "Rate limit exceeded: You have sent too many notification requests. Please wait a few minutes.",
       });
     }
 
     // 7. SMTP Configuration (never exposed to client bundle)
-    const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+    const host = process.env.SMTP_HOST || "smtp.gmail.com";
     const port = Number(process.env.SMTP_PORT) || 587;
-    const secure = process.env.SMTP_SECURE === 'true' || port === 465;
-    const user = process.env.SMTP_USER || 'info.pixellminds@gmail.com';
-    const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
+    const secure = process.env.SMTP_SECURE === "true" || port === 465;
+    const user = process.env.SMTP_USER || "info.pixellminds@gmail.com";
+    const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "";
     const fromAddress = process.env.SMTP_FROM || `"Pixel Minds" <${user}>`;
 
     // Graceful check if credentials are not configured in environment variables
     if (!pass) {
       return res.status(503).json({
         success: false,
-        code: 'SMTP_NOT_CONFIGURED',
-        error: 'Email service is temporarily unavailable. SMTP credentials not configured.'
+        code: "SMTP_NOT_CONFIGURED",
+        error:
+          "Email service is temporarily unavailable. SMTP credentials not configured.",
       });
     }
 
@@ -605,20 +717,20 @@ export default async function handler(req: any, res: any) {
       secure,
       auth: {
         user,
-        pass
-      }
+        pass,
+      },
     });
 
-    let subject = '';
-    let html = '';
+    let subject = "";
+    let html = "";
 
-    if (type === 'registration_confirmation') {
+    if (type === "registration_confirmation") {
       const regData = data as RegistrationData;
-      subject = 'Your Event Application Has Been Received!';
+      subject = "Your Event Application Has Been Received!";
       html = buildRegistrationHtml(regData);
-    } else if (type === 'submission_confirmation') {
+    } else if (type === "submission_confirmation") {
       const subData = data as SubmissionData;
-      subject = `Submission Received: ${subData.opportunityTitle || 'Opportunity'} - Pixel Minds`;
+      subject = `Submission Received: ${subData.opportunityTitle || "Opportunity"} - Pixel Minds`;
       html = buildSubmissionHtml(subData);
     }
 
@@ -626,19 +738,19 @@ export default async function handler(req: any, res: any) {
       from: fromAddress,
       to: recipientEmail,
       subject,
-      html
+      html,
     });
 
     return res.status(200).json({
       success: true,
       messageId: info.messageId,
-      recipient: recipientEmail
+      recipient: recipientEmail,
     });
   } catch {
-    console.error('[send-email] Error sending email notification');
+    console.error("[send-email] Error sending email notification");
     return res.status(500).json({
       success: false,
-      error: 'Failed to dispatch email notification.'
+      error: "Failed to dispatch email notification.",
     });
   }
 }
