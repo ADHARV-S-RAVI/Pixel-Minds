@@ -134,9 +134,29 @@ export const generateUniqueUsername = async (email?: string, name?: string): Pro
 };
 
 /**
- * Create or ensure user profile exists in Supabase
+ * Create or ensure user profile exists in Supabase without overwriting existing profile data.
  */
 export const createUserProfile = async (uid: string, data: Partial<User>): Promise<User> => {
+  // Primary path: the handle_new_user() DB trigger creates the profile row on auth.users insert.
+  // Return immediately if the profile already exists to avoid triggering protect_profile_fields() on UPDATE.
+  const existingProfile = await getUserProfile(uid);
+  if (existingProfile) {
+    try {
+      const pendingRef = typeof window !== 'undefined'
+        ? (sessionStorage.getItem('pm_ref_code') || localStorage.getItem('pm_ref_code'))
+        : null;
+      if (pendingRef) {
+        await recordReferralSignup(pendingRef, uid);
+        localStorage.setItem(`pm_ref_onboarded_${uid}`, 'true');
+        sessionStorage.removeItem('pm_ref_code');
+        localStorage.removeItem('pm_ref_code');
+      }
+    } catch (err) {
+      console.warn('[createUserProfile] Referral processing note:', err);
+    }
+    return existingProfile;
+  }
+
   const referralId = 'PM-' + Math.random().toString(36).substring(2, 8).toUpperCase();
   const chosenUsername = data.username
     ? data.username.toLowerCase().trim()
@@ -160,7 +180,7 @@ export const createUserProfile = async (uid: string, data: Partial<User>): Promi
 
   let { error } = await supabase
     .from('profiles')
-    .upsert(insertPayload, { onConflict: 'id' });
+    .upsert(insertPayload, { onConflict: 'id', ignoreDuplicates: true });
 
   // Schema cache resilience: if 'username' column is not in PostgREST schema cache yet
   if (error && (error.message?.includes("'username'") || (error as any).code === 'PGRST204')) {
@@ -168,12 +188,12 @@ export const createUserProfile = async (uid: string, data: Partial<User>): Promi
     delete insertPayload.username;
     const retry = await supabase
       .from('profiles')
-      .upsert(insertPayload, { onConflict: 'id' });
+      .upsert(insertPayload, { onConflict: 'id', ignoreDuplicates: true });
     error = retry.error;
   }
 
   if (error) {
-    console.warn('Profile upsert note (trigger might have handled it):', error.message);
+    console.warn('Profile insert note (trigger handles creation):', error.message);
   }
 
   // Check and process pending referral code if available

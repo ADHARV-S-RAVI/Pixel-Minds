@@ -1847,7 +1847,7 @@ export const PostCard: FC<{ p: any; onPostDeleted?: (id: string) => void; onPost
     }
 
     // Determine production / current domain cleanly
-    let baseOrigin = 'https://pixelmindss.vercel.app';
+    let baseOrigin = 'https://pixel-minds.tech';
     if (typeof window !== 'undefined' && window.location?.origin) {
       const locOrigin = window.location.origin;
       if (locOrigin !== 'null' && !locOrigin.includes('localhost') && !locOrigin.includes('127.0.0.1')) {
