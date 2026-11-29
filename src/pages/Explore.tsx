@@ -68,7 +68,7 @@ function PointerHandIcon({ className = '' }: { className?: string }) {
 }
 
 export function Explore() {
-  const { saved, toggle, share, say } = useApp();
+  const { saved, toggle, share } = useApp();
   const { user } = useAuth();
   const clickStackRef = useRef<ClickStackHandle>(null);
 
