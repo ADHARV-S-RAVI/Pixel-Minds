@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import type { User } from "../types";
@@ -9,6 +9,8 @@ import {
   generateUniqueUsername,
 } from "../services/users";
 import { recordReferralSignup } from "../services/referrals";
+import { notifyPixelChange } from "../services/notifications";
+import { getAuthRedirectUrl } from "../utils/authRedirect";
 
 // User interface bridging Supabase Auth User with legacy uid/id properties
 export interface AuthUser extends SupabaseAuthUser {
@@ -99,6 +101,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [userData, setUserData] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const currentUserRef = useRef<AuthUser | null>(null);
+  const userDataRef = useRef<User | null>(null);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  useEffect(() => {
+    userDataRef.current = userData;
+  }, [userData]);
+
+  const clearOAuthInProgressFlag = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.removeItem('pm_oauth_in_progress');
+      localStorage.removeItem('pm_oauth_in_progress');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
   // Helper to format Supabase user with backward-compatible uid
   const formatAuthUser = (sbUser: SupabaseAuthUser): AuthUser => {
     return {
@@ -163,7 +186,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  // Fetch user profile with retry polling to allow Postgres trigger (handle_new_user) to commit on new signups
+  // Fetch user profile with retry polling to allow Postgres trigger (handle_new_user) to commit on new signups.
+  // Deduplicates concurrent fetches for the same user ID when no extraDetails override is provided.
   const fetchProfileWithRetry = async (
     uid: string,
     authUser?: SupabaseAuthUser,
@@ -273,6 +297,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     let isMounted = true;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+
+    const disarmFallbackTimer = () => {
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const armFallbackTimer = () => {
+      if (fallbackTimer) return;
+      fallbackTimer = setTimeout(() => {
+        if (isMounted) {
+          console.warn("[AuthContext] OAuth resolution safety timeout reached");
+          sessionStorage.removeItem("pm_oauth_in_progress");
+          localStorage.removeItem("pm_oauth_in_progress");
+          setLoading(false);
+        }
+      }, 7000);
+    };
 
     // Check if an OAuth exchange or callback is actively in progress
     const checkOAuthInProgress = () => {
@@ -341,6 +386,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
+        // Skip redundant profile refetches on token refresh or metadata update when already loaded
+        const alreadyLoadedSameUser =
+          currentUserRef.current?.id === session.user.id && userDataRef.current !== null;
+
+        if ((event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && alreadyLoadedSameUser) {
+          const authUser = formatAuthUser(session.user);
+          setCurrentUser(authUser);
+          clearOAuthInProgressFlag();
+          disarmFallbackTimer();
+          setLoading(false);
+          return;
+        }
+
         // Establish user profile first, then set currentUser to avoid page-level race conditions
         const profile = await fetchProfileWithRetry(
           session.user.id,
@@ -377,13 +435,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             }
           }
         } else {
+          // If OAuth PKCE exchange is in flight, keep loading until exchange completes or safety timer fires
           const oauthActive = checkOAuthInProgress();
-          if (!oauthActive) {
+          if (oauthActive) {
+            armFallbackTimer();
+          } else {
+            clearOAuthInProgressFlag();
+            disarmFallbackTimer();
             setCurrentUser(null);
             setUserData(null);
-            if (isMounted) {
-              setLoading(false);
-            }
+            setLoading(false);
           }
         }
       }
@@ -449,21 +510,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     initSession();
 
     // Safety fallback: if OAuth exchange was initiated but somehow stalled, unblock loading
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     if (isOAuthInitially) {
-      fallbackTimer = setTimeout(() => {
-        if (isMounted) {
-          console.warn("[AuthContext] OAuth resolution safety timeout reached");
-          sessionStorage.removeItem("pm_oauth_in_progress");
-          localStorage.removeItem("pm_oauth_in_progress");
-          setLoading(false);
-        }
-      }, 7000);
+      armFallbackTimer();
     }
 
     return () => {
       isMounted = false;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
+      disarmFallbackTimer();
+      pendingTimers.forEach((t) => clearTimeout(t));
+      pendingTimers.clear();
       subscription.unsubscribe();
     };
   }, []);
@@ -476,7 +531,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     sessionStorage.setItem("pm_oauth_in_progress", "true");
     localStorage.setItem("pm_oauth_in_progress", "true");
 
-    const redirectUrl = `${window.location.origin}/`;
+    const redirectUrl = getAuthRedirectUrl('/');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -643,6 +698,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logout = async () => {
+    clearOAuthInProgressFlag();
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('pm_auth_redirect');
+      localStorage.removeItem('pm_auth_redirect');
+    }
     await supabase.auth.signOut();
     setCurrentUser(null);
     setUserData(null);
@@ -675,6 +735,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           const updatedRow = payload?.new;
           if (updatedRow && updatedRow.id === currentUser.id) {
             setUserData((prev) => {
+              if (prev && typeof updatedRow.pixels === 'number' && typeof prev.pixels === 'number') {
+                const diff = updatedRow.pixels - prev.pixels;
+                if (diff !== 0) {
+                  notifyPixelChange({
+                    userId: currentUser.id,
+                    amount: diff,
+                    actionName: diff > 0 ? 'Pixel Activity' : 'Pixel Deduction'
+                  }).catch(() => {});
+                }
+              }
               if (!prev) {
                 return {
                   id: updatedRow.id,
@@ -744,11 +814,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const incrementPixels = (
     delta: number,
-    _actionName?: string,
-    _reasonText?: string,
+    actionName?: string,
+    reasonText?: string,
     idempotencyKey?: string,
   ) => {
     if (!currentUser?.id) return;
+
+    // Trigger instant notification popup and bell notification
+    if (delta !== 0) {
+      notifyPixelChange({
+        userId: currentUser.id,
+        amount: delta,
+        actionName: actionName || (delta > 0 ? 'Pixel Reward' : 'Pixel Adjustment'),
+        reason: reasonText
+      }).catch(() => {});
+    }
 
     // Apply optimistic UI increment for immediate responsiveness
     setUserData((prev) => {

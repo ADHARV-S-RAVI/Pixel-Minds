@@ -4,8 +4,10 @@ import {
   Trophy, Bookmark, Share2, ExternalLink, X, RotateCcw, Users, ArrowRight,
   ShieldCheck, Tag, HelpCircle,
 } from '@/components/Icons';
-import { ClickStack } from '../components/ClickStack';
+import { ClickStack, type ClickStackHandle } from '../components/ClickStack';
+import { AuthPromptModal } from '../components/AuthPromptModal';
 import { useApp } from '../store';
+import { useAuth } from '../contexts/AuthContext';
 import { getPublishedOpportunities } from '../services/opportunities';
 import { VERIFIED_OPPORTUNITIES } from '../data/verifiedOpportunities';
 import { getCategoryMeta, grad } from '../utils/meta';
@@ -66,7 +68,9 @@ function PointerHandIcon({ className = '' }: { className?: string }) {
 }
 
 export function Explore() {
-  const { saved, toggle, share } = useApp();
+  const { saved, toggle, share, say } = useApp();
+  const { user } = useAuth();
+  const clickStackRef = useRef<ClickStackHandle>(null);
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,6 +83,16 @@ export function Explore() {
 
   // Full Details Modal Overlay State
   const [activeDetailOpp, setActiveDetailOpp] = useState<Opportunity | null>(null);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+
+  const openDetailIfAuthed = (opp: Opportunity | undefined) => {
+    if (!opp) return;
+    if (!user) {
+      setShowAuthPrompt(true);
+      return;
+    }
+    setActiveDetailOpp(opp);
+  };
 
   // Interactive Gesture Guide State
   const [showGestureGuide, setShowGestureGuide] = useState(false);
@@ -153,7 +167,7 @@ export function Explore() {
       } else if (dx > 0) {
         // Right swipe performed
         const opp = filteredOpportunities[currentIndex];
-        if (opp) setActiveDetailOpp(opp);
+        openDetailIfAuthed(opp);
         if (guideStep === 'swipe-both') {
           // 1b done first -> show 1a (Skip left swipe)
           setGuideStep('swipe-left-only');
@@ -304,7 +318,7 @@ export function Explore() {
     setCurrentIndex(0);
   }, [selectedCategory, selectedMode, searchQuery]);
 
-  const activeOpp = filteredOpportunities[currentIndex] || null;
+
 
   const handleApplyClick = (opp: Opportunity) => {
     if (!opp.officialUrl) return;
@@ -629,6 +643,7 @@ export function Explore() {
               {/* Central Swipeable Card Stack */}
               <div className="relative">
                 <ClickStack
+                  ref={clickStackRef}
                   items={filteredOpportunities.map((opp) => {
                     const meta = getCategoryMeta(opp.category);
                     const isBookmarked = saved.includes(String(opp.id));
@@ -777,7 +792,7 @@ export function Explore() {
                               tabIndex={0}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setActiveDetailOpp(opp);
+                                openDetailIfAuthed(opp);
                               }}
                               className="w-full py-2.5 px-4 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/25 backdrop-blur-md flex items-center justify-between transition cursor-pointer text-xs font-extrabold text-white group select-none pointer-events-auto"
                             >
@@ -814,7 +829,7 @@ export function Explore() {
                   }}
                   onSwipeRight={(index) => {
                     const opp = filteredOpportunities[index];
-                    if (opp) setActiveDetailOpp(opp);
+                    openDetailIfAuthed(opp);
                     if (showGestureGuide) {
                       if (guideStep === 'swipe-both') setGuideStep('swipe-left-only');
                       else if (guideStep === 'swipe-right-only') handleStep1ButtonClick();
@@ -822,7 +837,7 @@ export function Explore() {
                   }}
                   onDesktopCardClick={(index) => {
                     const opp = filteredOpportunities[index];
-                    if (opp) setActiveDetailOpp(opp);
+                    openDetailIfAuthed(opp);
                   }}
                 />
 
@@ -837,7 +852,7 @@ export function Explore() {
                       onPointerDown={handleStep1PointerDown}
                       onPointerUp={handleStep1PointerUp}
                       style={{ touchAction: 'pan-y' }}
-                      className="absolute inset-0 z-30 rounded-[28px] bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-between py-12 px-6 select-none"
+                      className="pointer-events-none absolute inset-0 z-30 rounded-[28px] bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-between py-12 px-6 select-none"
                     >
                       <div className="h-4" />
 
@@ -942,20 +957,20 @@ export function Explore() {
                   )}
               </div>
 
-              {/* DESKTOP RIGHT BUTTON: Open Full Details */}
+              {/* DESKTOP RIGHT BUTTON: Rewind / Bring Back Previous Card */}
               <button
                 type="button"
                 onClick={() => {
-                  if (activeOpp) setActiveDetailOpp(activeOpp);
-                  if (showGestureGuide) {
-                    if (guideStep === 'swipe-both') setGuideStep('swipe-left-only');
-                    else if (guideStep === 'swipe-right-only') handleStep1ButtonClick();
-                  }
+                  clickStackRef.current?.goPrev();
                 }}
-                disabled={!activeOpp}
-                title="View Full Event Details"
-                aria-label="View full event details"
-                className="hidden lg:flex h-12 w-12 shrink-0 items-center justify-center rounded-full pm-glass border border-white/90 dark:border-white/10 shadow-md text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-blue-50/90 dark:hover:bg-blue-950/50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                disabled={currentIndex <= 0}
+                title="Bring Back Previous Card"
+                aria-label="Bring back previous card"
+                className={`hidden lg:flex h-12 w-12 shrink-0 items-center justify-center rounded-full pm-glass border border-white/90 dark:border-white/10 shadow-md transition-all cursor-pointer ${
+                  currentIndex <= 0
+                    ? 'opacity-35 cursor-not-allowed text-slate-400'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-blue-50/90 dark:hover:bg-blue-950/50 hover:scale-105 active:scale-95'
+                }`}
               >
                 <ChevronRight size={22} />
               </button>
@@ -1225,6 +1240,14 @@ export function Explore() {
           </div>
         </div>
       )}
+
+      <AuthPromptModal
+        isOpen={showAuthPrompt}
+        onClose={() => setShowAuthPrompt(false)}
+        title="Login to continue browsing"
+        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
+        actionText="view full opportunity details"
+      />
     </div>
   );
 }
