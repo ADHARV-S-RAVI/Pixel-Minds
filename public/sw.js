@@ -47,6 +47,11 @@ self.addEventListener('fetch', (event) => {
     if (url.origin !== self.location.origin) {
         return;
     }
+
+    // Never cache OAuth callbacks or auth code exchanges
+    if (url.searchParams.has('code') || url.searchParams.has('error') || url.pathname.startsWith('/auth/')) {
+        return;
+    }
     
     // Static assets - cache first
     if (event.request.destination === 'image' || 

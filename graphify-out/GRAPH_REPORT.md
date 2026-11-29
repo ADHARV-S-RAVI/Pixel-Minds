@@ -1,23 +1,23 @@
-# Graph Report - Pixel Minds  (2026-11-25)
+# Graph Report - Pixel Minds  (2026-11-29)
 
 ## Corpus Check
-- 137 files · ~326,293 words
+- 139 files · ~327,038 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 861 nodes · 1856 edges · 54 communities (43 shown, 11 thin omitted)
+- 865 nodes · 1866 edges · 47 communities (37 shown, 10 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 16 edges (avg confidence: 0.67)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `11f25793`
+- Built from commit: `ddf3ef05`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - App.tsx
 - compilerOptions
-- AuthContext.tsx
+- authRedirect.ts
 - components.json
 - compilerOptions
 - Pixel Minds
@@ -25,24 +25,17 @@
 - plugins
 - ui.tsx
 - tsconfig.json
-- opportunities.ts
+- SubmitOpportunity.tsx
 - data.ts
 - pixels.tsx
-- Settings.tsx
+- vite
 - rules/graphify.md
 - workflows/graphify.md
-- react
-- notifications.ts
-- LevelUpOverlay.tsx
-- PixelProgressIllustration.tsx
 - pages.tsx
 - NotFound.tsx
 - Icons.tsx
 - store.tsx
-- Footer.tsx
 - sign-artifacts.cjs
-- activity.ts
-- @types/node
 - vercel.json
 - devDependencies
 - GooeyNav.tsx
@@ -75,33 +68,33 @@
 10. `Profile()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `AuthContextType` --references--> `User`  [EXTRACTED]
-  src/contexts/AuthContext.tsx → src/types/index.ts
-- `ForgotPassword()` --calls--> `useAuth()`  [EXTRACTED]
-  src/pages/ForgotPassword.tsx → src/contexts/AuthContext.tsx
-- `ResetPassword()` --calls--> `useAuth()`  [EXTRACTED]
-  src/pages/ResetPassword.tsx → src/contexts/AuthContext.tsx
 - `initialOpps` --calls--> `getOpportunityDeadlineInfo()`  [EXTRACTED]
   src/data.ts → src/utils/dateUtils.ts
 - `loadData()` --calls--> `getPublishedOpportunities()`  [EXTRACTED]
   src/pages/Explore.tsx → src/services/opportunities.ts
+- `Composer()` --indirect_call--> `IconMessage()`  [INFERRED]
+  src/ui.tsx → src/components/FeedIcons.tsx
+- `Composer()` --indirect_call--> `IconTrophy()`  [INFERRED]
+  src/ui.tsx → src/components/FeedIcons.tsx
+- `Composer()` --indirect_call--> `IconLightbulb()`  [INFERRED]
+  src/ui.tsx → src/components/FeedIcons.tsx
 
 ## Import Cycles
 - 2-file cycle: `src/services/admin.ts -> src/services/announcements.ts -> src/services/admin.ts`
 
-## Communities (54 total, 11 thin omitted)
+## Communities (47 total, 10 thin omitted)
 
 ### Community 0 - "App.tsx"
-Cohesion: 0.11
-Nodes (18): AdminLogin, App(), ErrorPage, Login, Notifications, PrivacyPolicy, Terms, AdminRoute() (+10 more)
+Cohesion: 0.05
+Nodes (66): react, AdminLogin, App(), Applications, ErrorPage, ForgotPassword, Login, Notifications (+58 more)
 
 ### Community 1 - "compilerOptions"
 Cohesion: 0.07
 Nodes (26): DOM, src, src/tests, vite/client, compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, erasableSyntaxOnly (+18 more)
 
-### Community 2 - "AuthContext.tsx"
-Cohesion: 0.23
-Nodes (16): ReferralOnboardingModal(), AuthContext, AuthContextType, AuthProvider(), AuthUser, isTestRunner, supabase, AdminLogin() (+8 more)
+### Community 2 - "authRedirect.ts"
+Cohesion: 0.60
+Nodes (4): CANONICAL_PRODUCTION_ORIGIN, getAuthRedirectUrl(), getCanonicalOrigin(), OriginLocationLike
 
 ### Community 3 - "components.json"
 Cohesion: 0.09
@@ -124,44 +117,24 @@ Cohesion: 0.22
 Nodes (8): plugins, rules, react/only-export-components, react/rules-of-hooks, $schema, oxc, typescript, warn
 
 ### Community 8 - "ui.tsx"
-Cohesion: 0.07
-Nodes (73): AuthPromptModal(), AuthPromptModalProps, IconBook(), IconBookmark(), IconBriefcase(), IconCalendar(), IconCompass(), IconExternalLink() (+65 more)
+Cohesion: 0.06
+Nodes (82): AuthPromptModal(), AuthPromptModalProps, ConfirmModal(), ConfirmModalProps, IconBadge(), IconBook(), IconBookmark(), IconBriefcase() (+74 more)
 
-### Community 10 - "opportunities.ts"
-Cohesion: 0.05
-Nodes (58): SubmitOpportunity, cats, AdminCMS(), AdminOpportunityForm(), Landing(), OppDetail(), Opportunities(), FormState (+50 more)
+### Community 10 - "SubmitOpportunity.tsx"
+Cohesion: 0.07
+Nodes (34): SubmitOpportunity, SubmissionDetailModal(), SubmissionDetailModalProps, AdminOpportunityForm(), FormState, INITIAL_FORM, PRESET_TAGS, sanitizeDescription() (+26 more)
 
 ### Community 15 - "data.ts"
 Cohesion: 0.06
-Nodes (36): Explore, ClickStack(), ClickStackProps, EVENT_CATEGORIES, OpportunityAttachmentItem, SearchableOpportunitySelector(), SearchableOpportunitySelectorProps, POPULAR_KEYWORDS (+28 more)
+Nodes (37): Explore, ClickStack(), ClickStackProps, EVENT_CATEGORIES, OpportunityAttachmentItem, SearchableOpportunitySelector(), SearchableOpportunitySelectorProps, POPULAR_KEYWORDS (+29 more)
 
 ### Community 16 - "pixels.tsx"
-Cohesion: 0.13
-Nodes (19): rankOf(), tierInfo(), tiers, Feed(), Mini(), Profile(), Count(), Leaderboard() (+11 more)
-
-### Community 17 - "Settings.tsx"
-Cohesion: 0.22
-Nodes (12): Settings, Signup, BRANCH_MAP, COURSE_OPTIONS, CourseOption, getBranchesForCourse(), isPredefinedBranch(), Settings() (+4 more)
-
-### Community 20 - "react"
-Cohesion: 0.19
-Nodes (10): react, ForgotPassword, ResetPassword, Props, State, OtpInput(), OtpInputProps, PixelMark() (+2 more)
-
-### Community 21 - "notifications.ts"
-Cohesion: 0.56
-Nodes (7): NotificationBell(), Notifications(), deleteNotification(), getUserNotifications(), markAllNotificationsAsRead(), markNotificationAsRead(), AppNotification
-
-### Community 22 - "LevelUpOverlay.tsx"
-Cohesion: 0.25
-Nodes (7): CELEBRATION_COLORS, CelebrationConfetti(), Particle, LEVEL_METAS, LevelMeta, LevelUpOverlay(), LevelUpOverlayProps
-
-### Community 23 - "PixelProgressIllustration.tsx"
-Cohesion: 0.29
-Nodes (6): ALL_LEVEL_TILES, LEVEL_ART_DATA, PixelProgressIllustration(), PixelProgressIllustrationProps, PixelTile, useSmoothProgress()
+Cohesion: 0.08
+Nodes (22): CELEBRATION_COLORS, CelebrationConfetti(), Particle, LEVEL_METAS, LevelMeta, LevelUpOverlay(), LevelUpOverlayProps, ALL_LEVEL_TILES (+14 more)
 
 ### Community 24 - "pages.tsx"
-Cohesion: 0.07
-Nodes (63): AnnouncementModal(), ConfirmModal(), ConfirmModalProps, FAQ_DATA, FAQItem, FAQSection(), IconBadge(), IconClock() (+55 more)
+Cohesion: 0.05
+Nodes (93): AnnouncementModal(), FAQ_DATA, FAQItem, FAQSection(), rankOf(), tierInfo(), Admin(), AdminCMS() (+85 more)
 
 ### Community 25 - "NotFound.tsx"
 Cohesion: 0.25
@@ -169,23 +142,15 @@ Nodes (6): NotFound, BurstParticle, DEFAULT_PIXELS, EXPLOSION_COLORS, FLICKER_NO
 
 ### Community 26 - "Icons.tsx"
 Cohesion: 0.02
-Nodes (94): Activity, AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Award, BarChart2 (+86 more)
+Nodes (92): Activity, AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Award, BarChart2 (+84 more)
 
 ### Community 27 - "store.tsx"
-Cohesion: 0.13
-Nodes (27): Applications, OPPORTUNITY_REASONS, POST_REASONS, ReportModal(), ReportModalProps, Applications(), confirmOpportunityRegistration(), getLocalStorageApplications() (+19 more)
-
-### Community 28 - "Footer.tsx"
-Cohesion: 0.38
-Nodes (3): EXCLUDED_PATHS, Footer(), Navbar()
+Cohesion: 0.15
+Nodes (24): OPPORTUNITY_REASONS, POST_REASONS, ReportModal(), ReportModalProps, Applications(), confirmOpportunityRegistration(), getLocalStorageApplications(), getUserApplications() (+16 more)
 
 ### Community 29 - "sign-artifacts.cjs"
 Cohesion: 0.12
 Nodes (15): aabStat, alignedApk, apksignerBat, apkStat, { execSync }, fs, keystore, path (+7 more)
-
-### Community 30 - "activity.ts"
-Cohesion: 0.60
-Nodes (4): formatRelativeTime(), getRecentPlatformActivities(), RecentActivityItem, sanitizeDisplayName()
 
 ### Community 32 - "vercel.json"
 Cohesion: 0.50
@@ -196,8 +161,8 @@ Cohesion: 0.11
 Nodes (19): autoprefixer, oxlint, devDependencies, autoprefixer, oxlint, @playwright/test, postcss, tailwindcss (+11 more)
 
 ### Community 34 - "GooeyNav.tsx"
-Cohesion: 0.08
-Nodes (32): AccountMenuContent(), AccountMenuContentProps, bezier(), build(), clamp01(), compile(), DropState, getSidebarActiveIndex() (+24 more)
+Cohesion: 0.09
+Nodes (31): bezier(), build(), clamp01(), compile(), DropState, getSidebarActiveIndex(), NavItemDef, parse() (+23 more)
 
 ### Community 35 - "send-email.ts"
 Cohesion: 0.22
@@ -214,6 +179,10 @@ Nodes (10): background_color, description, display, icons, name, orientation, sc
 ### Community 44 - "verify-apk.cjs"
 Cohesion: 0.18
 Nodes (10): apkPath, checks, classesDexPath, dexdumpOutput, { execSync }, fs, path, rootDir (+2 more)
+
+### Community 45 - "ErrorBoundary"
+Cohesion: 0.20
+Nodes (3): ErrorBoundary, Props, State
 
 ### Community 47 - "LauncherActivity"
 Cohesion: 0.48
@@ -232,23 +201,23 @@ Cohesion: 0.83
 Nodes (3): gradlew script, die(), warn()
 
 ## Knowledge Gaps
-- **340 isolated node(s):** `$schema`, `typescript`, `oxc`, `react/rules-of-hooks`, `warn` (+335 more)
+- **339 isolated node(s):** `$schema`, `typescript`, `oxc`, `react/rules-of-hooks`, `warn` (+334 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `react` to `App.tsx`, `GooeyNav.tsx`, `AuthContext.tsx`, `plugins`, `ui.tsx`, `opportunities.ts`, `data.ts`, `pixels.tsx`, `Settings.tsx`, `notifications.ts`, `LevelUpOverlay.tsx`, `PixelProgressIllustration.tsx`, `pages.tsx`, `NotFound.tsx`, `Icons.tsx`, `store.tsx`, `Footer.tsx`?**
-  _High betweenness centrality (0.202) - this node is a cross-community bridge._
-- **Why does `useAuth()` connect `App.tsx` to `GooeyNav.tsx`, `AuthContext.tsx`, `ui.tsx`, `opportunities.ts`, `pixels.tsx`, `Settings.tsx`, `react`, `notifications.ts`, `pages.tsx`, `store.tsx`, `Footer.tsx`?**
+- **Why does `react` connect `App.tsx` to `GooeyNav.tsx`, `plugins`, `ui.tsx`, `SubmitOpportunity.tsx`, `ErrorBoundary`, `data.ts`, `pixels.tsx`, `pages.tsx`, `NotFound.tsx`, `Icons.tsx`, `store.tsx`?**
+  _High betweenness centrality (0.200) - this node is a cross-community bridge._
+- **Why does `useAuth()` connect `App.tsx` to `GooeyNav.tsx`, `ui.tsx`, `SubmitOpportunity.tsx`, `pixels.tsx`, `pages.tsx`, `store.tsx`?**
   _High betweenness centrality (0.020) - this node is a cross-community bridge._
-- **Why does `plugins` connect `plugins` to `react`?**
+- **Why does `plugins` connect `plugins` to `App.tsx`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **What connects `$schema`, `typescript`, `oxc` to the rest of the system?**
-  _340 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _339 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.10804597701149425 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05485148514851485 - nodes in this community are weakly interconnected._
 - **Should `compilerOptions` be split into smaller, more focused modules?**
   _Cohesion score 0.07407407407407407 - nodes in this community are weakly interconnected._
 - **Should `components.json` be split into smaller, more focused modules?**

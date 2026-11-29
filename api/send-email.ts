@@ -39,9 +39,10 @@ const SUBMISSION_PIXELS = 20;
 const APPROVAL_PIXELS = 50;
 const MAX_PAYLOAD_BYTES = 64 * 1024; // 64 KB
 
-const APP_URL = (process.env.APP_URL || 'https://pixelminds.tech').replace(/\/+$/, '');
+const APP_URL = (process.env.APP_URL || 'https://pixel-minds.tech').replace(/\/+$/, '');
 
 const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/(www\.)?pixel-minds\.tech$/,
   /^https:\/\/(www\.)?pixelminds\.tech$/,
   /^https:\/\/(www\.)?pixelminds\.in$/,
   /^https:\/\/pixelmindss\.vercel\.app$/,
