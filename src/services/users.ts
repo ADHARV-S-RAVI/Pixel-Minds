@@ -591,21 +591,24 @@ export const getUserGlobalRank = async (
     const userPixels = userProfile.pixels || 0;
     const userCreatedAt = userProfile.created_at;
 
+    // Query public_profiles view (bypasses per-user RLS on profiles) to count all eligible builders
+    const { count: totalCount, error: totalErr } = await (supabase as any)
+      .from('public_profiles')
+      .select('id', { count: 'exact', head: true });
+
+    if (userPixels <= 0) {
+      return { rank: null, totalUsers: totalCount ?? 0 };
+    }
+
     // Count how many eligible non-suspended users rank strictly ahead:
     // (higher pixels) OR (same pixels AND earlier registration created_at)
-    const { count: higherCount, error: countErr } = await supabase
-      .from('profiles')
+    const { count: higherCount, error: countErr } = await (supabase as any)
+      .from('public_profiles')
       .select('id', { count: 'exact', head: true })
-      .eq('is_suspended', false)
       .or(`pixels.gt.${userPixels},and(pixels.eq.${userPixels},created_at.lt.${userCreatedAt})`);
 
-    const { count: totalCount } = await supabase
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .eq('is_suspended', false);
-
-    if (countErr) {
-      console.warn('[getUserGlobalRank] Count query note:', countErr.message);
+    if (countErr || totalErr) {
+      console.warn('[getUserGlobalRank] Count query note:', countErr?.message || totalErr?.message);
       return { rank: null, totalUsers: totalCount ?? 0 };
     }
 

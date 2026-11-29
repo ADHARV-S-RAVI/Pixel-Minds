@@ -328,24 +328,6 @@ export function Landing() {
                     </button>
                   </Link>
                 </div>
-
-                {/* Stats Row with vertical dividers matching reference */}
-                <div className="mt-8 flex items-center justify-between sm:justify-start gap-3 sm:gap-7 pt-5 border-t border-slate-200/60">
-                  <div>
-                    <p className="text-lg sm:text-2xl font-black text-[#0e1b33] tracking-tight">2,400+</p>
-                    <p className="text-[11px] sm:text-xs text-slate-500 font-medium">opportunities</p>
-                  </div>
-                  <div className="h-8 w-px bg-slate-300/60" />
-                  <div>
-                    <p className="text-lg sm:text-2xl font-black text-[#0e1b33] tracking-tight">18k</p>
-                    <p className="text-[11px] sm:text-xs text-slate-500 font-medium">builders</p>
-                  </div>
-                  <div className="h-8 w-px bg-slate-300/60" />
-                  <div>
-                    <p className="text-lg sm:text-2xl font-black text-[#0e1b33] tracking-tight">1.2M</p>
-                    <p className="text-[11px] sm:text-xs text-slate-500 font-medium">Pixels awarded</p>
-                  </div>
-                </div>
               </div>
 
               {/* 3D Crystal Blue Orb matching reference */}
