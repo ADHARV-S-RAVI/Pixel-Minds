@@ -42,6 +42,12 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
+      // If a new Google signup is in progress, do not auto-redirect away from signup step 2
+      const isGoogleSignupPending =
+        sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
+        localStorage.getItem('pm_google_signup_pending') === 'true';
+      if (isGoogleSignupPending) return;
+
       const pendingRedirect = sessionStorage.getItem('pm_auth_redirect') || localStorage.getItem('pm_auth_redirect');
       if (pendingRedirect) {
         sessionStorage.removeItem('pm_auth_redirect');
