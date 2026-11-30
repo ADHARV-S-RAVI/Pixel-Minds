@@ -446,32 +446,68 @@ textarea:not(:disabled) {
 }
 
 
+html,
+body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.55);
+}
+html.dark,
+body.dark {
+  scrollbar-color: rgba(56, 189, 248, 0.25) transparent;
+}
+html.dark::-webkit-scrollbar-thumb,
+body.dark::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.25);
+}
+html.dark::-webkit-scrollbar-thumb:hover,
+body.dark::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.55);
+}
+
 @media (min-width: 768px) {
   .pm-scrollbar-x {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
   }
   .pm-scrollbar-x::-webkit-scrollbar {
-    height: 5px;
+    height: 4px;
   }
   .pm-scrollbar-x::-webkit-scrollbar-track {
     background: transparent;
   }
   .pm-scrollbar-x::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.45);
+    background: rgba(148, 163, 184, 0.3);
     border-radius: 9999px;
   }
   .pm-scrollbar-x::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.7);
+    background: rgba(56, 189, 248, 0.55);
   }
   .dark .pm-scrollbar-x {
-    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
   }
   .dark .pm-scrollbar-x::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.25);
   }
   .dark .pm-scrollbar-x::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.5);
+    background: rgba(56, 189, 248, 0.55);
   }
 }
 
