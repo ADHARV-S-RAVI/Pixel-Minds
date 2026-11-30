@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { Pagination } from './components/Pagination';
 import {
   Search,
   Award,
@@ -27,7 +28,6 @@ import {
   Coins,
   Sliders,
   History,
-  ShieldCheck,
   GraduationCap,
   Building2,
   X,
@@ -358,7 +358,7 @@ export function Landing() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-black text-[#0e1b33] tracking-tight">Trending Opportunities</h2>
-                <span className="text-[#2563eb] font-bold">↗</span>
+                <span className="text-[#2563eb] font-bold">Ã¢â€ â€”</span>
               </div>
               <Link to="/opportunities" className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-blue-600 transition pm-glass-control px-3 py-1.5 rounded-full shadow-2xs">
                 <span>View all</span>
@@ -849,7 +849,7 @@ export function Opportunities() {
               className="hover:text-rose-500 cursor-pointer font-bold ml-0.5"
               title="Clear search"
             >
-              ✕
+              Ã¢Å“â€¢
             </button>
           </span>
         </div>
@@ -1190,7 +1190,7 @@ export function OppDetail() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              [Calendar, 'Deadline', o.isExpired || o.days <= 0 ? `${o.deadline} · Closed` : `${o.deadline} · ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
+              [Calendar, 'Deadline', o.isExpired || o.days <= 0 ? `${o.deadline} Ã‚Â· Closed` : `${o.deadline} Ã‚Â· ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
               [MapPin, 'Mode / Location', o.location ? `${o.mode} (${o.location})` : o.mode],
               [Trophy, 'Reward / Prize', o.prize || (o.stipend ? `Stipend: ${o.stipend}` : 'Recognition')],
               [Layers, 'Category', o.cat]
@@ -1406,7 +1406,7 @@ export function OppDetail() {
         targetType="opportunity"
         targetId={String(o.id)}
         targetTitle={o.title}
-        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
+        targetContent={`${o.org} Ã‚Â· ${o.cat} Ã‚Â· ${o.description || ''}`}
       />
     </W>
   );
@@ -1514,7 +1514,7 @@ export function Feed() {
           cat === 'hackathon' ||
           cat === 'hackathons' ||
           txt.includes('upcoming hackathon:') ||
-          txt.includes('🚀 upcoming hackathon:');
+          txt.includes('Ã°Å¸Å¡â‚¬ upcoming hackathon:');
         if (!isHack) return false;
       } else if (filterCategory === 'Announcements') {
         const isAnnouncement =
@@ -1609,7 +1609,7 @@ export function Feed() {
         </div>
         <div className="mt-2 flex justify-between text-xs">
           <span className="text-[#0e1b33] font-medium">Global Rank</span>
-          <b className="text-[#0e1b33] font-bold">{globalRank ? `#${globalRank}` : (user ? 'Not ranked yet' : '—')}</b>
+          <b className="text-[#0e1b33] font-bold">{globalRank ? `#${globalRank}` : (user ? 'Not ranked yet' : 'Ã¢â‚¬â€')}</b>
         </div>
       </div>
     </Card>
@@ -1666,7 +1666,7 @@ export function Feed() {
                     className="hover:text-rose-500 cursor-pointer ml-1 font-bold text-sm leading-none"
                     title="Clear filter"
                   >
-                    ✕
+                    Ã¢Å“â€¢
                   </button>
                 </div>
               )}
@@ -2507,6 +2507,7 @@ const adminTabs: [string, any][] = [
   ['Announcements', Megaphone],
   ['Notifications', Bell],
   ['Users & Pixels', U],
+  ['Pixel History', Coins],
   ['Reward Config', Sliders],
   ['Audit Logs', History]
 ];
@@ -2782,7 +2783,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
     <div className="space-y-6">
       <div className="flex items-center justify-between border-b border-slate-100 pb-4 flex-wrap gap-4">
         <div className="flex items-center gap-4">
-           <button onClick={onBack} className="text-slate-500 hover:text-slate-800 font-bold text-sm">← Back to List</button>
+           <button onClick={onBack} className="text-slate-500 hover:text-slate-800 font-bold text-sm">Ã¢â€ Â Back to List</button>
            <h2 className="text-xl font-extrabold text-slate-900">{opp ? 'Edit Opportunity' : 'Create Opportunity'}</h2>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -2820,7 +2821,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
             {imageUrls.length < 3 && (
               <label className="flex flex-col items-center justify-center h-20 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-2 text-center cursor-pointer hover:bg-slate-100/60 transition mt-1">
                 <span className="text-[11px] font-semibold text-slate-700">
-                  {uploadingImage ? 'Uploading image...' : `Add image (${imageUrls.length}/3) · JPEG, PNG, or WebP up to 2 MB`}
+                  {uploadingImage ? 'Uploading image...' : `Add image (${imageUrls.length}/3) Ã‚Â· JPEG, PNG, or WebP up to 2 MB`}
                 </span>
                 <input
                   type="file"
@@ -2928,8 +2929,8 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
           </FormField>
           
           <div className="grid grid-cols-2 gap-3">
-             <FormField label="Prize"><input value={prize} onChange={e=>setPrize(e.target.value)} className={inpStyle} placeholder="e.g. ₹1,00,000" /></FormField>
-             <FormField label="Stipend"><input value={stipend} onChange={e=>setStipend(e.target.value)} className={inpStyle} placeholder="e.g. ₹40,000/mo" /></FormField>
+             <FormField label="Prize"><input value={prize} onChange={e=>setPrize(e.target.value)} className={inpStyle} placeholder="e.g. Ã¢â€šÂ¹1,00,000" /></FormField>
+             <FormField label="Stipend"><input value={stipend} onChange={e=>setStipend(e.target.value)} className={inpStyle} placeholder="e.g. Ã¢â€šÂ¹40,000/mo" /></FormField>
           </div>
           
           <FormField label="Eligibility"><input value={eligibility} onChange={e=>setEligibility(e.target.value)} className={inpStyle} placeholder="e.g. 2026/2027 Graduates" /></FormField>
@@ -2962,7 +2963,13 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
   const [sourceFilter, setSourceFilter] = useState('All');
   const [sortBy, setSortBy] = useState<'newest' | 'deadline' | 'views'>('newest');
   const [deleteOppTarget, setDeleteOppTarget] = useState<{ id: string; title: string } | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 12;
   const { say } = useApp();
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, categoryFilter, sourceFilter, sortBy]);
   
   if (view === 'create' || view === 'edit') {
     return <AdminOpportunityForm opp={editingOpp} onBack={() => { setView('list'); loadData(); }} />;
@@ -3047,25 +3054,21 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
   return (
     <div className="space-y-4">
       {/* Search & Comprehensive Filters */}
-      <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+      <div className="bg-white/80 dark:bg-transparent p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search size={15} className="absolute left-3 top-2.5 text-[#C5A059]" />
+            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by title or organizer..."
-              className="w-full pl-9 pr-3 py-2 rounded-full border border-black/10 text-xs bg-white/80 text-[#16171D] placeholder-[#9E958C] outline-none focus:border-[#C5A059] shadow-xs"
+              className="w-full pl-9 pr-3 py-2 rounded-full border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-white placeholder-slate-400 outline-none focus:border-sky-400"
             />
           </div>
-          <Btn onClick={() => { setEditingOpp(null); setView('create'); }} className="!text-xs !min-h-9 !rounded-full !px-4 shadow-md">
-            <Award size={14} className="mr-1.5 text-[#DFB76C]" />
-            + Create Opportunity
-          </Btn>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-[#C5A059] bg-white/80 text-[#2D2A26] cursor-pointer">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-white cursor-pointer">
             <option value="All">All Statuses</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
@@ -3075,31 +3078,31 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
             <option value="rejected">Rejected</option>
           </select>
 
-          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-[#C5A059] bg-white/80 text-[#2D2A26] cursor-pointer">
+          <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-white cursor-pointer">
             <option value="All">All Categories</option>
             {cats.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
 
-          <select value={sourceFilter} onChange={e => setSourceFilter(e.target.value)} className="rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-[#C5A059] bg-white/80 text-[#2D2A26] cursor-pointer">
+          <select value={sourceFilter} onChange={e => setSourceFilter(e.target.value)} className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-white cursor-pointer">
             <option value="All">All Sources</option>
             <option value="admin">Source: Admin</option>
             <option value="user">Source: User</option>
           </select>
 
-          <select value={sortBy} onChange={(e: any) => setSortBy(e.target.value)} className="rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-[#C5A059] bg-white/80 text-[#2D2A26] cursor-pointer ml-auto">
+          <select value={sortBy} onChange={(e: any) => setSortBy(e.target.value)} className="rounded-full border border-slate-200 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-white cursor-pointer ml-auto">
             <option value="newest">Sort: Newest</option>
             <option value="deadline">Sort: Deadline</option>
             <option value="views">Sort: Most Viewed</option>
           </select>
 
-          <span className="text-[#8C827A] font-medium">{filteredList.length} matching</span>
+          <span className="text-slate-500 dark:text-slate-400 font-medium">{filteredList.length} matching</span>
         </div>
       </div>
 
-      <Card className="overflow-hidden pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+      <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+            <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/10">
               <tr>
                 <th className="px-4 py-3">Title &amp; Organizer</th>
                 <th className="px-4 py-3">Category</th>
@@ -3109,16 +3112,16 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredList.map((o: any) => (
-                <tr key={o.id} className="hover:bg-slate-50/70 transition">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+              {filteredList.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((o: any) => (
+                <tr key={o.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                   <td className="px-4 py-3.5 max-w-[220px]">
-                    <div className="font-bold text-slate-900 truncate">{o.title}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{o.organizer}</div>
+                    <div className="font-bold text-slate-900 dark:text-white truncate">{o.title}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{o.organizer}</div>
                   </td>
                   <td className="px-4 py-3.5 text-slate-600">{o.category}</td>
                   <td className="px-4 py-3.5">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${o.source === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${o.source === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-700 border-slate-200'}`}>
                       {o.source === 'admin' ? 'Admin' : 'User'}
                     </span>
                   </td>
@@ -3126,9 +3129,9 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
                     <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border capitalize ${
                       o.status === 'published' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
                       o.status === 'draft' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                      o.status === 'archived' ? 'bg-slate-100 text-slate-600 border-slate-200' :
+                      o.status === 'archived' ? 'bg-slate-100/80 dark:bg-white/[0.06] text-slate-600 border-slate-200' :
                       o.status === 'expired' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                      'bg-slate-50 text-slate-700 border-slate-200'
+                      'bg-slate-50/80 dark:bg-white/[0.03] text-slate-700 border-slate-200'
                     }`}>
                       {o.status}
                     </span>
@@ -3139,10 +3142,10 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
                       className={`text-xs font-bold px-2 py-0.5 rounded-md border transition ${
                         o.featured 
                           ? 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
-                          : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100'
+                          : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-400 border-slate-200 hover:bg-slate-100/80 dark:bg-white/[0.06]'
                       }`}
                     >
-                      {o.featured ? '★ Featured' : '☆ Standard'}
+                      {o.featured ? 'Featured' : 'Standard'}
                     </button>
                   </td>
                   <td className="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
@@ -3167,6 +3170,15 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
             </tbody>
           </table>
         </div>
+        <div className="px-4 pb-4">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={Math.ceil(filteredList.length / PAGE_SIZE)}
+            totalItems={filteredList.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        </div>
       </Card>
 
       <ConfirmModal
@@ -3188,6 +3200,7 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
 };
 
 export function Admin() {
+  const navigate = useNavigate();
   const [t, setT] = useState('Overview');
   const [pendingOpps, setPendingOpps] = useState<any[]>([]);
   const [allOppsList, setAllOppsList] = useState<any[]>([]);
@@ -3195,6 +3208,7 @@ export function Admin() {
   const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [pixelTransactions, setPixelTransactions] = useState<any[]>([]);
   const [rewardConfig, setRewardConfig] = useState<RewardConfig>(DEFAULT_REWARD_CONFIG);
   const [savingConfig, setSavingConfig] = useState(false);
   const { user } = useAuth();
@@ -3238,6 +3252,37 @@ export function Admin() {
   const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'opportunity' | 'post' | 'resolved'>('all');
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null);
 
+  // Admin Search, Filter & Pagination State
+  const ADMIN_PAGE_SIZE = 12;
+  const [subSearch, setSubSearch] = useState('');
+  const [subPage, setSubPage] = useState(1);
+  const [repSearch, setRepSearch] = useState('');
+  const [repPage, setRepPage] = useState(1);
+  const [postSearch, setPostSearch] = useState('');
+  const [postPage, setPostPage] = useState(1);
+  const [annSearch, setAnnSearch] = useState('');
+  const [annPage, setAnnPage] = useState(1);
+  const [notifSearch, setNotifSearch] = useState('');
+  const [notifPage, setNotifPage] = useState(1);
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'suspended' | 'admin'>('all');
+  const [userPage, setUserPage] = useState(1);
+  const [pixelSearch, setPixelSearch] = useState('');
+  const [pixelTypeFilter, setPixelTypeFilter] = useState<'all' | 'earned' | 'deducted'>('all');
+  const [pixelPage, setPixelPage] = useState(1);
+  const [logSearch, setLogSearch] = useState('');
+  const [logTargetFilter, setLogTargetFilter] = useState<string>('all');
+  const [logPage, setLogPage] = useState(1);
+
+  useEffect(() => { setSubPage(1); }, [subSearch]);
+  useEffect(() => { setRepPage(1); }, [repSearch, reportFilter]);
+  useEffect(() => { setPostPage(1); }, [postSearch]);
+  useEffect(() => { setAnnPage(1); }, [annSearch]);
+  useEffect(() => { setNotifPage(1); }, [notifSearch]);
+  useEffect(() => { setUserPage(1); }, [userSearch, userStatusFilter]);
+  useEffect(() => { setPixelPage(1); }, [pixelSearch, pixelTypeFilter]);
+  useEffect(() => { setLogPage(1); }, [logSearch, logTargetFilter]);
+
   // Modern Confirmation Modal State
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
@@ -3255,7 +3300,7 @@ export function Admin() {
 
   const loadData = async () => {
     try {
-      const [pending, all, uList, posts, anns, logs, config, notifs, reports] = await Promise.all([
+      const [pending, all, uList, posts, anns, logs, config, notifs, reports, pxTx] = await Promise.all([
         getPendingSubmissions().catch((err) => { console.warn('Pending submissions load error:', err); return []; }),
         getAllOpportunities().catch((err) => { console.warn('All opps load error:', err); return []; }),
         getAllUsersAdmin().catch((err) => { console.warn('Users load error:', err); return []; }),
@@ -3264,7 +3309,8 @@ export function Admin() {
         getAuditLogs(50).catch((err) => { console.warn('Audit logs load error:', err); return []; }),
         getRewardConfig().catch((err) => { console.warn('Reward config load error:', err); return DEFAULT_REWARD_CONFIG; }),
         getAdminSentNotifications().catch((err) => { console.warn('Admin notifications load error:', err); return []; }),
-        getAllReports().catch((err) => { console.warn('Reports load error:', err); return []; })
+        getAllReports().catch((err) => { console.warn('Reports load error:', err); return []; }),
+        getPixelTransactions().catch((err) => { console.warn('Pixel transactions load error:', err); return []; })
       ]);
       setPendingOpps(pending);
       setAllOppsList(all);
@@ -3275,6 +3321,7 @@ export function Admin() {
       setRewardConfig(config);
       setAdminNotifications(notifs);
       setReportsList(reports);
+      setPixelTransactions(pxTx);
     } catch (err) {
       console.error('Failed to load admin data:', err);
     }
@@ -3633,30 +3680,57 @@ export function Admin() {
   const publishedCount = allOppsList.filter(o => o.status === 'published').length;
 
   return (
-    <W className="grid gap-6 py-8 md:grid-cols-[230px_1fr]">
-      {/* Admin Sidebar Navigation */}
-      <nav className="flex gap-1.5 overflow-x-auto md:flex-col pb-2 md:pb-0 scrollbar-hide">
+    <W className="py-6 sm:py-8 space-y-6">
+      {/* Top Header with Back Button */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-white/10">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-transparent text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:border-sky-400 dark:hover:border-sky-500 transition cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
+          <h1 className="font-['Outfit',sans-serif] text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            {t}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-transparent hover:border-sky-400 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-white/10 transition"
+            title="Return to public website"
+          >
+            <ExternalLink size={13} />
+            <span>Return to Website</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Horizontal Tab Navigation (No Sidebar) */}
+      <nav className="flex gap-1.5 overflow-x-auto pb-1.5 pm-scrollbar-x">
         {adminTabs.map(([n, I]) => {
           const isActive = t === n;
           return (
             <button
               key={n}
               onClick={() => setT(n)}
-              className={`flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                 isActive
-                  ? 'bg-[#16171D] text-[#DFB76C] shadow-md shadow-black/15 ring-1 ring-[#C5A059]/30'
-                  : 'bg-white/60 text-[#5D574F] border border-black/5 hover:bg-white hover:text-[#16171D]'
+                  ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400 ring-1 ring-sky-500/30 dark:ring-sky-400/30'
+                  : 'bg-white dark:bg-transparent text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <I size={15} className={isActive ? 'text-[#DFB76C]' : 'text-[#8C827A]'} />
+              <I size={14} className={isActive ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400 dark:text-slate-500'} />
               <span>{n}</span>
               {n === 'Submissions' && pendingOpps.length > 0 && (
-                <span className="ml-auto rounded-full bg-[#DFB76C] px-2 py-0.5 text-[10px] font-bold text-[#16171D]">
+                <span className="rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
                   {pendingOpps.length}
                 </span>
               )}
               {n === 'Reports & Moderation' && reportsList.filter(r => r.status === 'pending').length > 0 && (
-                <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {reportsList.filter(r => r.status === 'pending').length}
                 </span>
               )}
@@ -3667,22 +3741,6 @@ export function Admin() {
 
       {/* Admin Panel Body */}
       <section className="min-w-0 space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <h1 className="font-['Outfit',sans-serif] text-2xl font-extrabold text-[#16171D]">{t}</h1>
-          <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/80 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200/80 shadow-2xs transition"
-              title="Return to public website"
-            >
-              <ArrowLeft size={13} />
-              <span>Back to Home</span>
-            </Link>
-            <Badge className="bg-[#16171D] text-[#DFB76C] font-bold border-white/10 !rounded-full !px-3.5 !py-1">
-              <ShieldCheck size={13} className="mr-1.5 inline text-[#C5A059]" /> Admin Control Active
-            </Badge>
-          </div>
-        </div>
 
         {/* OVERVIEW TAB */}
         {t === 'Overview' && (
@@ -3712,7 +3770,7 @@ export function Admin() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[540px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                  <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">Title</th>
                       <th className="px-4 py-3">Category</th>
@@ -3723,7 +3781,7 @@ export function Admin() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {pendingOpps.map((o) => (
-                      <tr key={o.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={o.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3.5 font-bold text-slate-900">{o.title}</td>
                         <td className="px-4 py-3.5">{o.category}</td>
                         <td className="px-4 py-3.5 text-slate-600">{o.organizer}</td>
@@ -3759,14 +3817,14 @@ export function Admin() {
 
         {/* SUBMISSIONS TAB */}
         {t === 'Submissions' && (
-          <Card className="overflow-hidden">
-            <div className="border-b border-slate-100 p-4 font-bold text-sm text-slate-900 flex justify-between items-center">
+          <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
+            <div className="border-b border-slate-200/70 dark:border-white/10 p-4 font-bold text-sm text-slate-900 dark:text-white flex justify-between items-center">
               <span>Community Opportunity Submissions Queue</span>
               <span className="text-xs font-semibold text-slate-500">{pendingOpps.length} pending</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[650px] text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                   <tr>
                     <th className="px-4 py-3">Title &amp; Link</th>
                     <th className="px-4 py-3">Category</th>
@@ -3777,7 +3835,7 @@ export function Admin() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {pendingOpps.map((o) => (
-                    <tr key={o.id} className="hover:bg-slate-50/70 transition">
+                    <tr key={o.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-slate-900">{o.title}</div>
                         <a href={o.officialUrl} target="_blank" rel="noreferrer" className="text-[11px] text-sky-600 hover:underline flex items-center gap-1 mt-0.5">
@@ -3830,25 +3888,9 @@ export function Admin() {
 
           return (
             <div className="space-y-4">
-              <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Flag size={16} className="text-rose-500" />
-                    Reports &amp; Community Moderation
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Inspect user-flagged opportunities and community feed posts. Verify legitimacy, delete offending items, or dismiss false reports.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
-                    {reportsList.filter(r => r.status === 'pending').length} Awaiting Action
-                  </span>
-                </div>
-              </div>
-
-              {/* Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Filter Tabs & Search */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                 {[
                   { id: 'all', label: `All Reports (${reportsList.length})` },
                   { id: 'pending', label: `Pending (${reportsList.filter(r => r.status === 'pending').length})` },
@@ -3862,12 +3904,23 @@ export function Admin() {
                     className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                       reportFilter === f.id
                         ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-white/80 text-slate-600 border border-slate-200/80 hover:bg-slate-100'
+                        : 'bg-white/80 text-slate-600 border border-slate-200/80 hover:bg-slate-100/80 dark:bg-white/[0.06]'
                     }`}
                   >
                     {f.label}
                   </button>
                 ))}
+                </div>
+                <div className="relative w-full sm:w-64 shrink-0">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={repSearch}
+                    onChange={(e) => setRepSearch(e.target.value)}
+                    placeholder="Search reports..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs text-slate-900 dark:text-white outline-none focus:border-sky-400"
+                  />
+                </div>
               </div>
 
               {/* Reports List */}
@@ -3879,7 +3932,7 @@ export function Admin() {
 
                   return (
                     <Card key={report.id} className="p-4 pm-glass-card bg-white/90 border border-white/90 shadow-xs space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-2.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
                             isOpportunity
@@ -3895,7 +3948,7 @@ export function Admin() {
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : report.status === 'resolved'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                              : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 border-slate-200'
                           }`}>
                             {report.status === 'pending' ? <Clock size={10} /> : report.status === 'resolved' ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
                             {report.status}
@@ -3921,7 +3974,7 @@ export function Admin() {
                         </div>
 
                         {report.details && (
-                          <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
+                          <div className="text-xs text-slate-600 bg-slate-50/80 dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-200/60">
                             <span className="font-bold text-slate-700 block text-[11px] mb-0.5">Reporter Context / Explanation:</span>
                             {report.details}
                           </div>
@@ -3963,12 +4016,12 @@ export function Admin() {
 
                       {/* Action Buttons for Pending Reports */}
                       {isPending && (
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
                           <button
                             type="button"
                             disabled={isResolving}
                             onClick={() => handleDismissReport(report.id)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-100 transition disabled:opacity-50 cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-100/80 dark:bg-white/[0.06] transition disabled:opacity-50 cursor-pointer"
                           >
                             Dismiss Report
                           </button>
@@ -4008,6 +4061,13 @@ export function Admin() {
                   </Card>
                 )}
               </div>
+              <Pagination
+                currentPage={repPage}
+                totalPages={Math.ceil(filteredReports.length / ADMIN_PAGE_SIZE)}
+                totalItems={filteredReports.length}
+                pageSize={ADMIN_PAGE_SIZE}
+                onPageChange={setRepPage}
+              />
             </div>
           );
         })()}
@@ -4020,16 +4080,6 @@ export function Admin() {
         {/* COMMUNITY POSTS TAB */}
         {t === 'Community Posts' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Admin Community Posts</h3>
-                <p className="text-xs text-slate-500">Publish announcements, internship alerts, or hackathon tips directly to the public Feed</p>
-              </div>
-              <Btn onClick={() => setShowCreatePost(!showCreatePost)} className="!text-xs !min-h-9 shadow-xs">
-                <Edit3 size={14} className="mr-1.5" />
-                + Create Community Post
-              </Btn>
-            </div>
 
             {showCreatePost && (
               <Card className="p-5 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
@@ -4083,10 +4133,10 @@ export function Admin() {
               </Card>
             )}
 
-            <Card className="overflow-hidden">
+            <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                  <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">Author</th>
                       <th className="px-4 py-3">Title / Content</th>
@@ -4097,15 +4147,15 @@ export function Admin() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {communityPosts.map((p) => (
-                      <tr key={p.id} className="hover:bg-slate-50/70 transition">
-                        <td className="px-4 py-3.5 font-bold text-slate-900">{p.user}</td>
+                      <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
+                        <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white">{p.user}</td>
                         <td className="px-4 py-3.5 max-w-[280px]">
-                          {p.title && <p className="font-bold text-slate-900 truncate">{p.title}</p>}
-                          <p className="text-slate-600 truncate">{p.description || p.text}</p>
+                          {p.title && <p className="font-bold text-slate-900 dark:text-white truncate">{p.title}</p>}
+                          <p className="text-slate-600 dark:text-slate-300 truncate">{p.description || p.text}</p>
                         </td>
                         <td className="px-4 py-3.5 text-slate-600">{p.category || 'Discussion'}</td>
                         <td className="px-4 py-3.5">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${p.source === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${p.source === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-700 border-slate-200'}`}>
                             {p.source === 'admin' ? 'Admin' : 'User'}
                           </span>
                         </td>
@@ -4122,11 +4172,38 @@ export function Admin() {
                     ))}
                     {communityPosts.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-slate-400">No community posts found in Firestore.</td>
+                        <td colSpan={5} className="px-4 py-8 text-center text-slate-400">No community posts found.</td>
                       </tr>
                     )}
                   </tbody>
                 </table>
+              </div>
+              <div className="px-4 pb-4">
+                <Pagination
+                  currentPage={postPage}
+                  totalPages={Math.ceil(
+                    (postSearch.trim()
+                      ? communityPosts.filter((p) =>
+                          [p.user, p.title, p.description, p.text, p.category, p.source]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(postSearch.trim().toLowerCase()))
+                        )
+                      : communityPosts
+                    ).length / ADMIN_PAGE_SIZE
+                  )}
+                  totalItems={
+                    (postSearch.trim()
+                      ? communityPosts.filter((p) =>
+                          [p.user, p.title, p.description, p.text, p.category, p.source]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(postSearch.trim().toLowerCase()))
+                        )
+                      : communityPosts
+                    ).length
+                  }
+                  pageSize={ADMIN_PAGE_SIZE}
+                  onPageChange={setPostPage}
+                />
               </div>
             </Card>
           </div>
@@ -4135,7 +4212,7 @@ export function Admin() {
         {/* ANNOUNCEMENTS TAB */}
         {t === 'Announcements' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
+            <div className="flex justify-between items-center bg-white/80 dark:bg-transparent p-4 rounded-2xl border border-slate-200/80">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Website Announcements</h3>
                 <p className="text-xs text-slate-500">Highlighted banner announcements displayed prominently at the top of the public website</p>
@@ -4194,7 +4271,7 @@ export function Admin() {
                           </button>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-emerald-700 font-medium">✓ Image uploaded to storage</span>
+                          <span className="text-[11px] text-emerald-700 font-medium">Ã¢Å“â€œ Image uploaded to storage</span>
                           <label className="inline-flex items-center gap-1 text-xs font-semibold text-[#C5A059] hover:text-[#DFB76C] cursor-pointer">
                             <Upload size={12} />
                             <span>Replace image</span>
@@ -4259,10 +4336,10 @@ export function Admin() {
               </Card>
             )}
 
-            <Card className="overflow-hidden">
+            <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[650px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                  <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">Banner</th>
                       <th className="px-4 py-3">Headline</th>
@@ -4274,14 +4351,14 @@ export function Admin() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {announcements.map((a) => (
-                      <tr key={a.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3">
                           {a.imageUrl ? (
-                            <div className="w-16 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                            <div className="w-16 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-100/80 dark:bg-white/[0.06] shrink-0">
                               <img src={a.imageUrl} alt={a.title} className="w-full h-full object-cover" />
                             </div>
                           ) : (
-                            <span className="inline-block text-[10px] text-slate-400 font-medium px-2 py-1 rounded bg-slate-100">
+                            <span className="inline-block text-[10px] text-slate-400 font-medium px-2 py-1 rounded bg-slate-100/80 dark:bg-white/[0.06]">
                               No image
                             </span>
                           )}
@@ -4295,12 +4372,12 @@ export function Admin() {
                               <ExternalLink size={10} />
                             </a>
                           ) : (
-                            '—'
+                            'Ã¢â‚¬â€'
                           )}
                         </td>
                         <td className="px-4 py-3.5">
                           <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border capitalize ${
-                            a.status === 'published' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-600 border-slate-200'
+                            a.status === 'published' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 border-slate-200'
                           }`}>
                             {a.status}
                           </span>
@@ -4325,18 +4402,7 @@ export function Admin() {
         {/* NOTIFICATIONS TAB */}
         {t === 'Notifications' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Admin Notification Center</h3>
-                <p className="text-xs text-slate-500">Send notifications directly to user Notification Bells (broadcast to Everyone or target specific users)</p>
-              </div>
-              <Btn onClick={() => setShowCreateNotif(!showCreateNotif)} className="!text-xs !min-h-9 shadow-xs">
-                <Bell size={14} className="mr-1.5" />
-                + Compose Notification
-              </Btn>
-            </div>
-
-            {showCreateNotif && (
+                  {showCreateNotif && (
               <Card className="p-5 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                 <form onSubmit={handleSendAdminNotification} className="space-y-4">
                   <div className="flex items-center justify-between border-b border-black/8 pb-2">
@@ -4437,14 +4503,14 @@ export function Admin() {
               </Card>
             )}
 
-            <Card className="overflow-hidden">
-              <div className="border-b border-slate-100 p-4 font-bold text-sm text-slate-900 flex justify-between items-center">
+            <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
+              <div className="border-b border-slate-200/70 dark:border-white/10 p-4 font-bold text-sm text-slate-900 dark:text-white flex justify-between items-center">
                 <span>Sent Notifications History</span>
-                <span className="text-xs font-semibold text-slate-500">{adminNotifications.length} logged</span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{adminNotifications.length} logged</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                  <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">Title &amp; Message</th>
                       <th className="px-4 py-3">Recipients</th>
@@ -4456,10 +4522,10 @@ export function Admin() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {adminNotifications.map((n) => (
-                      <tr key={n.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={n.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3.5 max-w-[280px]">
-                          <div className="font-bold text-slate-900 truncate">{n.title}</div>
-                          <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{n.message}</div>
+                          <div className="font-bold text-slate-900 dark:text-white truncate">{n.title}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">{n.message}</div>
                         </td>
                         <td className="px-4 py-3.5">
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -4471,17 +4537,17 @@ export function Admin() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
-                          <span className="capitalize px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          <span className="capitalize px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100/80 dark:bg-white/[0.06] text-slate-700 border border-slate-200">
                             {n.type}
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-slate-500 max-w-[160px] truncate">
                           {n.link ? (
-                            <span className="font-mono text-[11px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
+                            <span className="font-mono text-[11px] text-slate-600 bg-slate-100/80 dark:bg-white/[0.06] px-1.5 py-0.5 rounded">
                               {n.link}
                             </span>
                           ) : (
-                            '—'
+                            'Ã¢â‚¬â€'
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right text-slate-400 whitespace-nowrap">
@@ -4510,7 +4576,7 @@ export function Admin() {
                       <tr>
                         <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
                           <div className="flex flex-col items-center justify-center">
-                            <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-400 mb-2">
+                            <div className="grid h-10 w-10 place-items-center rounded-full bg-slate-100/80 dark:bg-white/[0.06] text-slate-400 mb-2">
                               <Inbox size={20} className="opacity-60" />
                             </div>
                             <p className="text-xs font-bold text-slate-700">No notifications sent yet</p>
@@ -4522,6 +4588,33 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              <div className="px-4 pb-4">
+                <Pagination
+                  currentPage={notifPage}
+                  totalPages={Math.ceil(
+                    (notifSearch.trim()
+                      ? adminNotifications.filter((n) =>
+                          [n.title, n.message, n.targetDescription, n.type, n.link]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(notifSearch.trim().toLowerCase()))
+                        )
+                      : adminNotifications
+                    ).length / ADMIN_PAGE_SIZE
+                  )}
+                  totalItems={
+                    (notifSearch.trim()
+                      ? adminNotifications.filter((n) =>
+                          [n.title, n.message, n.targetDescription, n.type, n.link]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(notifSearch.trim().toLowerCase()))
+                        )
+                      : adminNotifications
+                    ).length
+                  }
+                  pageSize={ADMIN_PAGE_SIZE}
+                  onPageChange={setNotifPage}
+                />
+              </div>
             </Card>
           </div>
         )}
@@ -4529,15 +4622,38 @@ export function Admin() {
         {/* USERS & PIXELS TAB */}
         {t === 'Users & Pixels' && (
           <div className="space-y-4">
-            <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
-              <h3 className="text-sm font-bold text-slate-900">User Moderation &amp; Pixel Adjustments</h3>
-              <p className="text-xs text-slate-500">View real registered users, grant or deduct Pixels with transaction histories, and suspend/reactivate accounts</p>
-            </div>
-
-            <Card className="overflow-hidden">
+                      <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
+              <div className="border-b border-slate-100 dark:border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'active', 'suspended', 'admin'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setUserStatusFilter(f)}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition cursor-pointer ${
+                        userStatusFilter === f
+                          ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400 ring-1 ring-sky-500/30'
+                          : 'bg-white dark:bg-transparent text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-slate-300'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search users..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs text-slate-900 dark:text-white outline-none focus:border-sky-400"
+                  />
+                </div>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[650px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
+                  <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200/70 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">User</th>
                       <th className="px-4 py-3">Email</th>
@@ -4548,15 +4664,29 @@ export function Admin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {usersList.map((u) => (
-                      <tr key={u.id} className="hover:bg-slate-50/70 transition">
-                        <td className="px-4 py-3.5 font-bold text-slate-900 flex items-center gap-2">
+                    {(() => {
+                      const qUser = userSearch.trim().toLowerCase();
+                      const filteredUsers = usersList.filter((u) => {
+                        if (userStatusFilter === 'active' && u.status === 'suspended') return false;
+                        if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+                        if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
+                        if (qUser) {
+                          return [u.displayName, u.email, u.role, u.status]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(qUser));
+                        }
+                        return true;
+                      });
+                      return filteredUsers.slice((userPage - 1) * ADMIN_PAGE_SIZE, userPage * ADMIN_PAGE_SIZE);
+                    })().map((u) => (
+                      <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
+                        <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white flex items-center gap-2">
                           <Avatar name={u.displayName} photoURL={u.photoURL} size={28} />
                           <span>{u.displayName}</span>
                         </td>
                         <td className="px-4 py-3.5 text-slate-600">{u.email}</td>
                         <td className="px-4 py-3.5">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border capitalize ${u.role === 'admin' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border capitalize ${u.role === 'admin' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-50/80 dark:bg-white/[0.03] text-slate-700 border-slate-200'}`}>
                             {u.role}
                           </span>
                         </td>
@@ -4588,6 +4718,39 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              <div className="px-4 pb-4">
+                <Pagination
+                  currentPage={userPage}
+                  totalPages={Math.ceil(
+                    usersList.filter((u) => {
+                      if (userStatusFilter === 'active' && u.status === 'suspended') return false;
+                      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+                      if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
+                      if (userSearch.trim()) {
+                        return [u.displayName, u.email, u.role, u.status]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(userSearch.trim().toLowerCase()));
+                      }
+                      return true;
+                    }).length / ADMIN_PAGE_SIZE
+                  )}
+                  totalItems={
+                    usersList.filter((u) => {
+                      if (userStatusFilter === 'active' && u.status === 'suspended') return false;
+                      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+                      if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
+                      if (userSearch.trim()) {
+                        return [u.displayName, u.email, u.role, u.status]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(userSearch.trim().toLowerCase()));
+                      }
+                      return true;
+                    }).length
+                  }
+                  pageSize={ADMIN_PAGE_SIZE}
+                  onPageChange={setUserPage}
+                />
+              </div>
             </Card>
 
             {/* Pixel Adjustment Modal Dialog */}
@@ -4596,7 +4759,7 @@ export function Admin() {
                 <Card className="max-w-md w-full p-6 space-y-4 shadow-2xl pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                   <div className="flex items-center justify-between border-b border-black/8 pb-3">
                     <h3 className="font-['Outfit',sans-serif] font-bold text-sm text-[#16171D]">Adjust Pixels for {selectedUserForPixel.displayName}</h3>
-                    <button onClick={() => setSelectedUserForPixel(null)} className="text-[#8C827A] hover:text-[#16171D] font-bold text-base cursor-pointer">✕</button>
+                    <button onClick={() => setSelectedUserForPixel(null)} className="text-[#8C827A] hover:text-[#16171D] font-bold text-base cursor-pointer">Ã¢Å“â€¢</button>
                   </div>
                   <div>
                     <p className="text-xs text-[#7D756C]">Current Balance: <b className="text-[#C5A059] font-bold">{selectedUserForPixel.pixels || 0} Pixels</b></p>
@@ -4632,68 +4795,177 @@ export function Admin() {
         )}
 
         {/* REWARD CONFIGURATION TAB */}
+        {/* PIXEL HISTORY TAB */}
+        {t === 'Pixel History' && (() => {
+          const userMap = new Map(usersList.map((u) => [u.id, u]));
+          const qPx = pixelSearch.trim().toLowerCase();
+          const filteredPx = pixelTransactions.filter((tx) => {
+            if (pixelTypeFilter === 'earned' && tx.type !== 'earned' && !(tx.amount > 0)) return false;
+            if (pixelTypeFilter === 'deducted' && tx.type !== 'deducted' && !(tx.amount < 0)) return false;
+            if (qPx) {
+              const u = userMap.get(tx.userId);
+              return [tx.userId, u?.displayName, u?.email, tx.action, tx.reason, tx.type, tx.amount]
+                .filter((v) => v !== undefined && v !== null)
+                .some((v) => String(v).toLowerCase().includes(qPx));
+            }
+            return true;
+          });
+          const totalPxPages = Math.ceil(filteredPx.length / ADMIN_PAGE_SIZE);
+          const pagedPx = filteredPx.slice((pixelPage - 1) * ADMIN_PAGE_SIZE, pixelPage * ADMIN_PAGE_SIZE);
+          return (
+            <div className="space-y-4">
+              <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
+                <div className="border-b border-slate-100 dark:border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['all', 'earned', 'deducted'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setPixelTypeFilter(f)}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition cursor-pointer ${
+                          pixelTypeFilter === f
+                            ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400 ring-1 ring-sky-500/30'
+                            : 'bg-white dark:bg-transparent text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-slate-300'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-64">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={pixelSearch}
+                      onChange={(e) => setPixelSearch(e.target.value)}
+                      placeholder="Search user ID or reason..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs text-slate-900 dark:text-white outline-none focus:border-sky-400"
+                    />
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-xs">
+                    <thead className="bg-slate-50/80 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-white/10">
+                      <tr>
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3">User ID</th>
+                        <th className="px-4 py-3">Type</th>
+                        <th className="px-4 py-3">Amount</th>
+                        <th className="px-4 py-3">Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                      {pagedPx.map((tx) => {
+                        const u = userMap.get(tx.userId);
+                        return (
+                        <tr key={tx.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
+                          <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {new Date(tx.createdAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 max-w-[200px]">
+                            <div className="font-semibold text-slate-900 dark:text-white truncate">{u?.displayName || 'Unknown User'}</div>
+                            {u?.email && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{u.email}</div>}
+                            <div className="font-mono text-[10px] text-slate-400 dark:text-slate-500 truncate">{tx.userId}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border capitalize ${
+                              tx.amount >= 0
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                            }`}>
+                              {tx.type || (tx.amount >= 0 ? 'earned' : 'deducted')}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3 font-extrabold tabular-nums ${tx.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                            {tx.amount >= 0 ? `+${tx.amount}` : tx.amount}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300 max-w-[260px] truncate">
+                            {tx.reason || '-'}
+                          </td>
+                        </tr>
+                        );
+                      })}
+                      {filteredPx.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                            No pixel transactions found.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="px-4 pb-4">
+                  <Pagination
+                    currentPage={pixelPage}
+                    totalPages={totalPxPages}
+                    totalItems={filteredPx.length}
+                    pageSize={ADMIN_PAGE_SIZE}
+                    onPageChange={setPixelPage}
+                  />
+                </div>
+              </Card>
+            </div>
+          );
+        })()}
+
         {t === 'Reward Config' && (
           <div className="space-y-4">
-            <div className="bg-white/60 p-4 rounded-2xl border border-black/6">
-              <h3 className="font-['Outfit',sans-serif] text-sm font-bold text-[#16171D]">Centralized Reward Configuration</h3>
-              <p className="text-xs text-[#7D756C]">All components dynamically reference these Firestore values for rewarding actions across the website</p>
-            </div>
-
-            <Card className="p-6 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+            <Card className="p-6 bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
               <form onSubmit={handleSaveRewardConfig} className="space-y-4 max-w-lg">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Share Opportunity</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Share Opportunity</label>
                     <input
                       type="number"
                       value={rewardConfig.shareOpportunity}
                       onChange={e => setRewardConfig({...rewardConfig, shareOpportunity: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Submit Opportunity</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Submit Opportunity</label>
                     <input
                       type="number"
                       value={rewardConfig.submitOpportunity}
                       onChange={e => setRewardConfig({...rewardConfig, submitOpportunity: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Approved Opportunity</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Approved Opportunity</label>
                     <input
                       type="number"
                       value={rewardConfig.approvedOpportunity}
                       onChange={e => setRewardConfig({...rewardConfig, approvedOpportunity: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Referral Signup</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Referral Signup</label>
                     <input
                       type="number"
                       value={rewardConfig.referralSignup}
                       onChange={e => setRewardConfig({...rewardConfig, referralSignup: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Valid Report</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Valid Report</label>
                     <input
                       type="number"
                       value={rewardConfig.validReport}
                       onChange={e => setRewardConfig({...rewardConfig, validReport: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#2D2A26] block mb-1">Daily Activity Bonus</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Daily Activity Bonus</label>
                     <input
                       type="number"
                       value={rewardConfig.dailyActivity}
                       onChange={e => setRewardConfig({...rewardConfig, dailyActivity: Number(e.target.value)})}
-                      className="w-full rounded-xl border border-black/10 bg-white/80 p-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                      className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
@@ -4710,15 +4982,39 @@ export function Admin() {
         {/* AUDIT LOGS TAB */}
         {t === 'Audit Logs' && (
           <div className="space-y-4">
-            <div className="bg-white/60 p-4 rounded-2xl border border-black/6">
-              <h3 className="font-['Outfit',sans-serif] text-sm font-bold text-[#16171D]">Admin Audit Trail</h3>
-              <p className="text-xs text-[#7D756C]">Immutable chronological history of all administrative operations, target entities, and value updates</p>
-            </div>
 
-            <Card className="overflow-hidden pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+            <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
+              <div className="border-b border-slate-100 dark:border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'opportunity', 'user', 'report', 'post', 'announcement'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setLogTargetFilter(f)}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition cursor-pointer ${
+                        logTargetFilter === f
+                          ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400 ring-1 ring-sky-500/30'
+                          : 'bg-white dark:bg-transparent text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-slate-300'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder="Search audit logs..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-xs text-slate-900 dark:text-white outline-none focus:border-sky-400"
+                  />
+                </div>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[650px] text-left text-xs">
-                  <thead className="bg-black/[0.02] text-[#8C827A] font-bold uppercase tracking-wider border-b border-black/8">
+                  <thead className="bg-black/[0.02] dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-black/8 dark:border-white/10">
                     <tr>
                       <th className="px-4 py-3">Timestamp</th>
                       <th className="px-4 py-3">Admin</th>
@@ -4727,8 +5023,20 @@ export function Admin() {
                       <th className="px-4 py-3">Reason / Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/6 font-mono text-[11px]">
-                    {auditLogs.map((log) => (
+                  <tbody className="divide-y divide-black/6 dark:divide-white/10 font-mono text-[11px]">
+                    {(() => {
+                      const qLog = logSearch.trim().toLowerCase();
+                      const filteredLogs = auditLogs.filter((l) => {
+                        if (logTargetFilter !== 'all' && l.targetType !== logTargetFilter) return false;
+                        if (qLog) {
+                          return [l.adminEmail, l.action, l.targetType, l.reason, l.targetId]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(qLog));
+                        }
+                        return true;
+                      });
+                      return filteredLogs.slice((logPage - 1) * ADMIN_PAGE_SIZE, logPage * ADMIN_PAGE_SIZE);
+                    })().map((log) => (
                       <tr key={log.id} className="hover:bg-black/[0.02] transition">
                         <td className="px-4 py-3 text-[#7D756C] whitespace-nowrap">
                           {new Date(log.createdAt).toLocaleString()}
@@ -4749,6 +5057,35 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              <div className="px-4 pb-4">
+                <Pagination
+                  currentPage={logPage}
+                  totalPages={Math.ceil(
+                    auditLogs.filter((l) => {
+                      if (logTargetFilter !== 'all' && l.targetType !== logTargetFilter) return false;
+                      if (logSearch.trim()) {
+                        return [l.adminEmail, l.action, l.targetType, l.reason, l.targetId]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(logSearch.trim().toLowerCase()));
+                      }
+                      return true;
+                    }).length / ADMIN_PAGE_SIZE
+                  )}
+                  totalItems={
+                    auditLogs.filter((l) => {
+                      if (logTargetFilter !== 'all' && l.targetType !== logTargetFilter) return false;
+                      if (logSearch.trim()) {
+                        return [l.adminEmail, l.action, l.targetType, l.reason, l.targetId]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(logSearch.trim().toLowerCase()));
+                      }
+                      return true;
+                    }).length
+                  }
+                  pageSize={ADMIN_PAGE_SIZE}
+                  onPageChange={setLogPage}
+                />
+              </div>
             </Card>
           </div>
         )}
@@ -4768,7 +5105,7 @@ export function Admin() {
       {rejectingSubmissionId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <h3 className="font-bold text-sm text-slate-900">Reject Opportunity Submission</h3>
               <button
                 onClick={() => setRejectingSubmissionId(null)}
@@ -4792,10 +5129,10 @@ export function Admin() {
                 className="w-full rounded-xl border border-slate-200 p-3 text-xs outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
               />
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 onClick={() => setRejectingSubmissionId(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition"
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50/80 dark:bg-white/[0.03] text-xs font-semibold text-slate-700 transition"
               >
                 Cancel
               </button>
