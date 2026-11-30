@@ -1,14 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase";
-import type { User } from "../types";
-import {
-  getUserProfile,
-  createUserProfile,
-  updateUserProfile,
-  generateUniqueUsername,
-} from "../services/users";
-import { recordReferralSignup } from "../services/referrals";
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { User as SupabaseAuthUser, Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import type { User } from '../types';
+import { getUserProfile, createUserProfile, updateUserProfile, generateUniqueUsername } from '../services/users';
+import { recordReferralSignup } from '../services/referrals';
+import { notifyPixelChange } from '../services/notifications';
+import { getAuthRedirectUrl } from '../utils/authRedirect';
 
 // User interface bridging Supabase Auth User with legacy uid/id properties
 export interface AuthUser extends SupabaseAuthUser {
@@ -35,7 +32,7 @@ export interface AuthContextType {
       course?: string;
       yearOfStudy?: string;
       branch?: string;
-    },
+    }
   ) => Promise<{ needsEmailVerification: boolean; user?: any }>;
   verifySignupOtp: (
     email: string,
@@ -47,23 +44,15 @@ export interface AuthContextType {
       course?: string;
       yearOfStudy?: string;
       branch?: string;
-    },
+    }
   ) => Promise<{ user: any; session: any }>;
   resendSignupOtp: (email: string) => Promise<void>;
-  verifyRecoveryOtp: (
-    email: string,
-    token: string,
-  ) => Promise<{ user: any; session: any }>;
+  verifyRecoveryOtp: (email: string, token: string) => Promise<{ user: any; session: any }>;
   resetPasswordForEmail: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
-  incrementPixels: (
-    delta: number,
-    actionName?: string,
-    reasonText?: string,
-    idempotencyKey?: string,
-  ) => Promise<void> | void;
+  incrementPixels: (delta: number, actionName?: string, reasonText?: string, idempotencyKey?: string) => Promise<void> | void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -82,88 +71,89 @@ const AuthContext = createContext<AuthContextType>({
   updatePassword: async () => {},
   logout: async () => {},
   refreshProfile: async () => {},
-  incrementPixels: (
-    _delta: number,
-    _actionName?: string,
-    _reasonText?: string,
-    _idempotencyKey?: string,
-  ) => {},
+  incrementPixels: (_delta: number, _actionName?: string, _reasonText?: string, _idempotencyKey?: string) => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [userData, setUserData] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const currentUserRef = useRef<AuthUser | null>(null);
+  const userDataRef = useRef<User | null>(null);
+  const inFlightProfileLoadsRef = useRef<Map<string, Promise<User | null>>>(new Map());
+  const syncChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  useEffect(() => {
+    userDataRef.current = userData;
+  }, [userData]);
+
+  const setOAuthInProgressFlag = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.setItem('pm_oauth_in_progress', 'true');
+      localStorage.removeItem('pm_oauth_in_progress');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
+  const clearOAuthInProgressFlag = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.removeItem('pm_oauth_in_progress');
+      localStorage.removeItem('pm_oauth_in_progress');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   // Helper to format Supabase user with backward-compatible uid
   const formatAuthUser = (sbUser: SupabaseAuthUser): AuthUser => {
     return {
       ...sbUser,
       uid: sbUser.id,
-      displayName:
-        sbUser.user_metadata?.full_name ||
-        sbUser.user_metadata?.name ||
-        (sbUser.user_metadata?.username
-          ? `@${sbUser.user_metadata.username}`
-          : sbUser.email
-            ? sbUser.email.split("@")[0]
-            : "Pixel Member"),
-      photoURL:
-        sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.picture || "",
+      displayName: sbUser.user_metadata?.full_name || sbUser.user_metadata?.name || (sbUser.user_metadata?.username ? `@${sbUser.user_metadata.username}` : (sbUser.email ? sbUser.email.split('@')[0] : 'Pixel Member')),
+      photoURL: sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.picture || ''
     };
   };
 
   // Helper to check if an email user has not yet verified their email OTP
   const isEmailUnconfirmed = (sbUser: SupabaseAuthUser): boolean => {
-    const isEmailUser =
-      !sbUser.app_metadata?.provider ||
-      sbUser.app_metadata?.provider === "email";
-    const isConfirmed = Boolean(
-      sbUser.email_confirmed_at || (sbUser as any).confirmed_at,
-    );
+    const isEmailUser = !sbUser.app_metadata?.provider || sbUser.app_metadata?.provider === 'email';
+    const isConfirmed = Boolean(sbUser.email_confirmed_at || (sbUser as any).confirmed_at);
     return isEmailUser && !isConfirmed;
   };
 
   // Helper to automatically attribute referral code if available
-  const handleReferralAttribution = async (
-    uid: string,
-    authUser?: SupabaseAuthUser,
-  ) => {
-    if (typeof window === "undefined") return;
+  const handleReferralAttribution = async (uid: string, authUser?: SupabaseAuthUser) => {
+    if (typeof window === 'undefined') return;
     try {
       const onboardedKey = `pm_ref_onboarded_${uid}`;
-      const hasOnboarded =
-        localStorage.getItem(onboardedKey) === "true" ||
-        (authUser as any)?.user_metadata?.referral_onboarded;
-      const pendingRef =
-        sessionStorage.getItem("pm_ref_code") ||
-        localStorage.getItem("pm_ref_code");
+      const hasOnboarded = localStorage.getItem(onboardedKey) === 'true' || (authUser as any)?.user_metadata?.referral_onboarded;
+      const pendingRef = sessionStorage.getItem('pm_ref_code') || localStorage.getItem('pm_ref_code');
 
       if (!hasOnboarded && pendingRef && pendingRef.trim()) {
         const res = await recordReferralSignup(pendingRef.trim(), uid);
-        if (
-          res.success ||
-          res.message?.toLowerCase().includes("already") ||
-          res.message?.toLowerCase().includes("self-referral")
-        ) {
-          localStorage.setItem(onboardedKey, "true");
-          sessionStorage.removeItem("pm_ref_code");
-          localStorage.removeItem("pm_ref_code");
+        if (res.success || res.message?.toLowerCase().includes('already') || res.message?.toLowerCase().includes('self-referral')) {
+          localStorage.setItem(onboardedKey, 'true');
+          sessionStorage.removeItem('pm_ref_code');
+          localStorage.removeItem('pm_ref_code');
         }
       }
     } catch (refErr) {
-      console.warn(
-        "[AuthContext] Automatic referral attribution note:",
-        refErr,
-      );
+      console.warn('[AuthContext] Automatic referral attribution note:', refErr);
     }
   };
 
-  // Fetch user profile with retry polling to allow Postgres trigger (handle_new_user) to commit on new signups
+  // Fetch user profile with retry polling to allow Postgres trigger (handle_new_user) to commit on new signups.
+  // Deduplicates concurrent fetches for the same user ID when no extraDetails override is provided.
   const fetchProfileWithRetry = async (
     uid: string,
     authUser?: SupabaseAuthUser,
@@ -175,89 +165,78 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       name?: string;
       username?: string;
     },
-    maxAttempts = 3,
+    maxAttempts = 5
   ): Promise<User | null> => {
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        const profile = await getUserProfile(uid);
-        if (profile) {
-          // If profile exists but username is missing, assign or auto-generate fallback without modal
-          if (!profile.username) {
-            const desired = (
-              extraDetails?.username ||
-              authUser?.user_metadata?.username ||
-              ""
-            )
-              .toLowerCase()
-              .trim();
-            const u =
-              desired ||
-              (await generateUniqueUsername(
-                authUser?.email,
-                profile.displayName,
-              ));
-            if (u) {
-              await updateUserProfile(uid, { username: u }).catch(() => {});
-              profile.username = u;
+    if (!extraDetails) {
+      const existingPromise = inFlightProfileLoadsRef.current.get(uid);
+      if (existingPromise) {
+        return existingPromise;
+      }
+    }
+
+    const loadPromise = (async (): Promise<User | null> => {
+      const retryDelays = [250, 400, 600, 800];
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const profile = await getUserProfile(uid);
+          if (profile) {
+            // If profile exists but username is missing, assign or auto-generate fallback without modal
+            if (!profile.username) {
+              const desired = (extraDetails?.username || authUser?.user_metadata?.username || '').toLowerCase().trim();
+              const u = desired || (await generateUniqueUsername(authUser?.email, profile.displayName));
+              if (u) {
+                await updateUserProfile(uid, { username: u }).catch(() => {});
+                profile.username = u;
+              }
             }
+            await handleReferralAttribution(uid, authUser);
+            return profile;
           }
+          if (attempt < maxAttempts) {
+            const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)];
+            await new Promise((resolve) => setTimeout(resolve, delay));
+          }
+        } catch (e) {
+          console.warn(`[fetchProfileWithRetry] Attempt ${attempt} failed:`, e);
+        }
+      }
+
+      // Fallback: If DB trigger hasn't populated profile yet, attempt safe non-overwriting creation
+      if (authUser) {
+        try {
+          const desired = (extraDetails?.username || authUser.user_metadata?.username || '').toLowerCase().trim();
+          const autoUsername = desired || (await generateUniqueUsername(authUser.email, extraDetails?.name || authUser.user_metadata?.full_name));
+
+          const profile = await createUserProfile(uid, {
+            email: authUser.email || '',
+            displayName: extraDetails?.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || (autoUsername ? `@${autoUsername}` : (authUser.email ? authUser.email.split('@')[0] : 'Pixel Member')),
+            username: autoUsername || undefined,
+            photoURL: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
+            college: extraDetails?.college || authUser.user_metadata?.college,
+            course: extraDetails?.course || authUser.user_metadata?.course,
+            yearOfStudy: extraDetails?.yearOfStudy || authUser.user_metadata?.year_of_study,
+            branch: extraDetails?.branch || authUser.user_metadata?.branch
+          });
           await handleReferralAttribution(uid, authUser);
           return profile;
+        } catch (err) {
+          console.error('[fetchProfileWithRetry] Fallback creation note:', err);
         }
-        if (attempt < maxAttempts) {
-          await new Promise((resolve) => setTimeout(resolve, 350));
-        }
-      } catch (e) {
-        console.warn(`[fetchProfileWithRetry] Attempt ${attempt} failed:`, e);
       }
+      return null;
+    })();
+
+    if (!extraDetails) {
+      inFlightProfileLoadsRef.current.set(uid, loadPromise);
     }
 
-    // Fallback: If DB trigger hasn't populated profile yet, attempt client-side creation
-    if (authUser) {
-      try {
-        const desired = (
-          extraDetails?.username ||
-          authUser.user_metadata?.username ||
-          ""
-        )
-          .toLowerCase()
-          .trim();
-        const autoUsername =
-          desired ||
-          (await generateUniqueUsername(
-            authUser.email,
-            extraDetails?.name || authUser.user_metadata?.full_name,
-          ));
-
-        const profile = await createUserProfile(uid, {
-          email: authUser.email || "",
-          displayName:
-            extraDetails?.name ||
-            authUser.user_metadata?.full_name ||
-            authUser.user_metadata?.name ||
-            (autoUsername
-              ? `@${autoUsername}`
-              : authUser.email
-                ? authUser.email.split("@")[0]
-                : "Pixel Member"),
-          username: autoUsername || undefined,
-          photoURL:
-            authUser.user_metadata?.avatar_url ||
-            authUser.user_metadata?.picture ||
-            "",
-          college: extraDetails?.college || authUser.user_metadata?.college,
-          course: extraDetails?.course || authUser.user_metadata?.course,
-          yearOfStudy:
-            extraDetails?.yearOfStudy || authUser.user_metadata?.year_of_study,
-          branch: extraDetails?.branch || authUser.user_metadata?.branch,
-        });
-        await handleReferralAttribution(uid, authUser);
-        return profile;
-      } catch (err) {
-        console.error("[fetchProfileWithRetry] Fallback creation note:", err);
+    try {
+      return await loadPromise;
+    } finally {
+      if (!extraDetails) {
+        inFlightProfileLoadsRef.current.delete(uid);
       }
     }
-    return null;
   };
 
   const fetchProfile = async (uid: string, authUser?: SupabaseAuthUser) => {
@@ -267,47 +246,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setUserData(profile);
       }
     } catch (err) {
-      console.error("Failed to load profile:", err);
+      console.error('Failed to load profile:', err);
     }
   };
 
   useEffect(() => {
     let isMounted = true;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 
     // Check if an OAuth exchange or callback is actively in progress
     const checkOAuthInProgress = () => {
-      if (typeof window === "undefined") return false;
+      if (typeof window === 'undefined') return false;
       try {
         const url = new URL(window.location.href);
-        const hasCode = url.searchParams.has("code");
-        const hasTokenInHash = url.hash.includes("access_token=");
-        const storedOAuth =
-          sessionStorage.getItem("pm_oauth_in_progress") === "true" ||
-          localStorage.getItem("pm_oauth_in_progress") === "true";
+        const hasCode = url.searchParams.has('code');
+        const hasTokenInHash = url.hash.includes('access_token=');
 
-        const hasError =
-          url.searchParams.has("error") || url.hash.includes("error=");
-        if (hasError && !window.location.pathname.includes("reset-password")) {
-          const errorDesc =
-            url.searchParams.get("error_description") ||
-            url.searchParams.get("error") ||
-            "Authentication failed or was cancelled.";
-          console.warn("[AuthContext] OAuth error in URL:", errorDesc);
-          sessionStorage.removeItem("pm_oauth_in_progress");
-          localStorage.removeItem("pm_oauth_in_progress");
-          url.searchParams.delete("error");
-          url.searchParams.delete("error_code");
-          url.searchParams.delete("error_description");
-          window.history.replaceState(
-            null,
-            "",
-            url.pathname + (url.search ? url.search : "") + url.hash,
-          );
+        // Clean up any legacy localStorage flag from earlier builds so it cannot trap future sessions
+        localStorage.removeItem('pm_oauth_in_progress');
+        const storedOAuth = sessionStorage.getItem('pm_oauth_in_progress') === 'true';
+
+        const hasError = url.searchParams.has('error') || url.hash.includes('error=');
+        if (hasError && !window.location.pathname.includes('reset-password')) {
+          const errorDesc = url.searchParams.get('error_description') || url.searchParams.get('error') || 'Authentication failed or was cancelled.';
+          console.warn('[AuthContext] OAuth error in URL:', errorDesc);
+          clearOAuthInProgressFlag();
+          url.searchParams.delete('error');
+          url.searchParams.delete('error_code');
+          url.searchParams.delete('error_description');
+          window.history.replaceState(null, '', url.pathname + (url.search ? url.search : '') + url.hash);
           return false;
         }
 
         if (hasCode || hasTokenInHash) {
-          sessionStorage.setItem("pm_oauth_in_progress", "true");
+          setOAuthInProgressFlag();
           return true;
         }
         return storedOAuth;
@@ -316,36 +289,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     };
 
-    const isOAuthInitially = checkOAuthInProgress();
+    const armFallbackTimer = () => {
+      if (fallbackTimer) return;
+      fallbackTimer = setTimeout(() => {
+        if (isMounted) {
+          console.warn('[AuthContext] OAuth resolution safety timeout reached');
+          clearOAuthInProgressFlag();
+          setLoading(false);
+        }
+      }, 7000);
+    };
 
-    // 1. Listen to Supabase auth state changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const disarmFallbackTimer = () => {
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    if (checkOAuthInProgress()) {
+      armFallbackTimer();
+    }
+
+    // Serialized session synchronization: avoids duplicate concurrent profile fetches and auth-lock deadlocks
+    const syncSession = async (event: string, session: Session | null) => {
       if (!isMounted) return;
 
       if (session?.user) {
         // Enforce email verification for email provider accounts
         if (isEmailUnconfirmed(session.user)) {
-          console.warn(
-            "[AuthContext] Unverified email user session detected. Signing out.",
-          );
-          await supabase.auth.signOut();
+          console.warn('[AuthContext] Unverified email user session detected. Signing out.');
+          await supabase.auth.signOut().catch(() => {});
           if (isMounted) {
             setCurrentUser(null);
             setUserData(null);
-            sessionStorage.removeItem("pm_oauth_in_progress");
-            localStorage.removeItem("pm_oauth_in_progress");
+            clearOAuthInProgressFlag();
+            disarmFallbackTimer();
             setLoading(false);
           }
           return;
         }
 
+        // Skip redundant profile refetches on token refresh or metadata update when already loaded
+        const alreadyLoadedSameUser =
+          currentUserRef.current?.id === session.user.id && userDataRef.current !== null;
+
+        if ((event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && alreadyLoadedSameUser) {
+          const authUser = formatAuthUser(session.user);
+          setCurrentUser(authUser);
+          clearOAuthInProgressFlag();
+          disarmFallbackTimer();
+          setLoading(false);
+          return;
+        }
+
         // Establish user profile first, then set currentUser to avoid page-level race conditions
-        const profile = await fetchProfileWithRetry(
-          session.user.id,
-          session.user,
-        );
+        const profile = await fetchProfileWithRetry(session.user.id, session.user);
         if (!isMounted) return;
 
         if (profile) {
@@ -354,93 +353,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const authUser = formatAuthUser(session.user);
         setCurrentUser(authUser);
 
-        sessionStorage.removeItem("pm_oauth_in_progress");
-        localStorage.removeItem("pm_oauth_in_progress");
+        clearOAuthInProgressFlag();
+        disarmFallbackTimer();
         setLoading(false);
       } else {
-        if (event === "SIGNED_OUT") {
-          sessionStorage.removeItem("pm_oauth_in_progress");
-          localStorage.removeItem("pm_oauth_in_progress");
+        if (event === 'SIGNED_OUT') {
+          clearOAuthInProgressFlag();
+          disarmFallbackTimer();
           setCurrentUser(null);
           setUserData(null);
-          if (isMounted) {
-            setLoading(false);
-          }
-        } else if (event === "INITIAL_SESSION") {
-          // If OAuth PKCE exchange is in flight, do NOT clear state or set loading false
-          const oauthActive = checkOAuthInProgress();
-          if (!oauthActive) {
-            setCurrentUser(null);
-            setUserData(null);
-            if (isMounted) {
-              setLoading(false);
-            }
-          }
+          setLoading(false);
         } else {
+          // If OAuth PKCE exchange is in flight, keep loading until exchange completes or safety timer fires
           const oauthActive = checkOAuthInProgress();
-          if (!oauthActive) {
+          if (oauthActive) {
+            armFallbackTimer();
+          } else {
+            clearOAuthInProgressFlag();
+            disarmFallbackTimer();
             setCurrentUser(null);
             setUserData(null);
-            if (isMounted) {
-              setLoading(false);
-            }
+            setLoading(false);
           }
         }
       }
+    };
+
+    const enqueueSessionSync = (event: string, session: Session | null) => {
+      syncChainRef.current = syncChainRef.current
+        .then(() => syncSession(event, session))
+        .catch((err) => {
+          console.error('[AuthContext] Session sync error:', err);
+          if (isMounted && !checkOAuthInProgress()) {
+            setLoading(false);
+          }
+        });
+    };
+
+    // 1. Listen to Supabase auth state changes (defer async work out of the synchronous callback)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMounted) return;
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer);
+        if (isMounted) {
+          enqueueSessionSync(event, session);
+        }
+      }, 0);
+      pendingTimers.add(timer);
     });
 
     // 2. Also check active session in storage
     const initSession = async () => {
       try {
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
+        const { data: { session }, error } = await supabase.auth.getSession();
         if (error) throw error;
-
-        if (!isMounted) return;
-
-        if (session?.user) {
-          if (isEmailUnconfirmed(session.user)) {
-            await supabase.auth.signOut();
-            if (isMounted) {
-              setCurrentUser(null);
-              setUserData(null);
-              sessionStorage.removeItem("pm_oauth_in_progress");
-              localStorage.removeItem("pm_oauth_in_progress");
-              setLoading(false);
-            }
-            return;
-          }
-
-          const profile = await fetchProfileWithRetry(
-            session.user.id,
-            session.user,
-          );
-          if (!isMounted) return;
-
-          if (profile) {
-            setUserData(profile);
-          }
-          const authUser = formatAuthUser(session.user);
-          setCurrentUser(authUser);
-
-          sessionStorage.removeItem("pm_oauth_in_progress");
-          localStorage.removeItem("pm_oauth_in_progress");
-          setLoading(false);
-        } else {
-          const oauthActive = checkOAuthInProgress();
-          if (!oauthActive) {
-            setCurrentUser(null);
-            setUserData(null);
-            if (isMounted) {
-              setLoading(false);
-            }
-          }
+        if (isMounted) {
+          enqueueSessionSync('INITIAL_SESSION', session);
         }
       } catch (err) {
-        console.error("Error initializing auth session:", err);
-        if (isMounted && !checkOAuthInProgress()) {
+        console.error('Error initializing auth session:', err);
+        if (isMounted) {
+          clearOAuthInProgressFlag();
+          disarmFallbackTimer();
           setLoading(false);
         }
       }
@@ -448,44 +422,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     initSession();
 
-    // Safety fallback: if OAuth exchange was initiated but somehow stalled, unblock loading
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    if (isOAuthInitially) {
-      fallbackTimer = setTimeout(() => {
-        if (isMounted) {
-          console.warn("[AuthContext] OAuth resolution safety timeout reached");
-          sessionStorage.removeItem("pm_oauth_in_progress");
-          localStorage.removeItem("pm_oauth_in_progress");
-          setLoading(false);
-        }
-      }, 7000);
-    }
-
     return () => {
       isMounted = false;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
+      disarmFallbackTimer();
+      pendingTimers.forEach((t) => clearTimeout(t));
+      pendingTimers.clear();
       subscription.unsubscribe();
     };
   }, []);
 
   const loginWithGoogle = async (targetRedirect?: string) => {
     if (targetRedirect) {
-      sessionStorage.setItem("pm_auth_redirect", targetRedirect);
-      localStorage.setItem("pm_auth_redirect", targetRedirect);
+      sessionStorage.setItem('pm_auth_redirect', targetRedirect);
+      localStorage.setItem('pm_auth_redirect', targetRedirect);
     }
-    sessionStorage.setItem("pm_oauth_in_progress", "true");
-    localStorage.setItem("pm_oauth_in_progress", "true");
+    setOAuthInProgressFlag();
 
-    const redirectUrl = `${window.location.origin}/`;
+    const redirectUrl = getAuthRedirectUrl('/');
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
+      provider: 'google',
       options: {
-        redirectTo: redirectUrl,
-      },
+        redirectTo: redirectUrl
+      }
     });
     if (error) {
-      sessionStorage.removeItem("pm_oauth_in_progress");
-      localStorage.removeItem("pm_oauth_in_progress");
+      clearOAuthInProgressFlag();
       throw error;
     }
   };
@@ -493,16 +454,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const loginWithEmail = async (email: string, pass: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
-      password: pass,
+      password: pass
     });
     if (error) throw error;
     if (data.user) {
       // Disallow unverified email accounts from logging in
       if (isEmailUnconfirmed(data.user)) {
         await supabase.auth.signOut();
-        throw new Error(
-          "Please verify your email before signing in. Check your inbox for the 6-digit verification code.",
-        );
+        throw new Error('Please verify your email before signing in. Check your inbox for the 6-digit verification code.');
       }
 
       const profile = await fetchProfileWithRetry(data.user.id, data.user);
@@ -524,13 +483,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       course?: string;
       yearOfStudy?: string;
       branch?: string;
-    },
+    }
   ) => {
-    const origin =
-      typeof window !== "undefined" && window.location.origin
-        ? window.location.origin
-        : "https://pixel-minds.tech";
-    const emailRedirectTo = `${origin}/`;
+    const emailRedirectTo = getAuthRedirectUrl('/');
     const cleanUsername = username ? username.toLowerCase().trim() : undefined;
 
     const { data, error } = await supabase.auth.signUp({
@@ -542,12 +497,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           full_name: name,
           name: name,
           username: cleanUsername,
-          college: studentDetails?.college || "",
-          course: studentDetails?.course || "",
-          year_of_study: studentDetails?.yearOfStudy || "",
-          branch: studentDetails?.branch || "",
-        },
-      },
+          college: studentDetails?.college || '',
+          course: studentDetails?.course || '',
+          year_of_study: studentDetails?.yearOfStudy || '',
+          branch: studentDetails?.branch || ''
+        }
+      }
     });
     if (error) throw error;
 
@@ -571,26 +526,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       course?: string;
       yearOfStudy?: string;
       branch?: string;
-    },
+    }
   ) => {
     const { data, error } = await supabase.auth.verifyOtp({
       email: email.trim().toLowerCase(),
       token: token.trim(),
-      type: "signup",
+      type: 'signup'
     });
     if (error) throw error;
 
     if (data.user) {
-      const cleanUsername = username
-        ? username.toLowerCase().trim()
-        : undefined;
+      const cleanUsername = username ? username.toLowerCase().trim() : undefined;
       const profile = await fetchProfileWithRetry(data.user.id, data.user, {
         college: studentDetails?.college,
         course: studentDetails?.course,
         yearOfStudy: studentDetails?.yearOfStudy,
         branch: studentDetails?.branch,
         name: name || data.user.user_metadata?.full_name,
-        username: cleanUsername || data.user.user_metadata?.username,
+        username: cleanUsername || data.user.user_metadata?.username
       });
       if (profile) {
         setUserData(profile);
@@ -603,8 +556,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const resendSignupOtp = async (email: string) => {
     const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: email.trim().toLowerCase(),
+      type: 'signup',
+      email: email.trim().toLowerCase()
     });
     if (error) throw error;
   };
@@ -613,7 +566,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const { data, error } = await supabase.auth.verifyOtp({
       email: email.trim().toLowerCase(),
       token: token.trim(),
-      type: "recovery",
+      type: 'recovery'
     });
     if (error) throw error;
     if (data.user) {
@@ -624,25 +577,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const resetPasswordForEmail = async (email: string) => {
-    const origin =
-      typeof window !== "undefined" && window.location.origin
-        ? window.location.origin
-        : "https://pixel-minds.tech";
-    const redirectTo = `${origin}/reset-password`;
+    const redirectTo = getAuthRedirectUrl('/reset-password');
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo,
+      redirectTo
     });
     if (error) throw error;
   };
 
   const updatePassword = async (newPassword: string) => {
     const { error } = await supabase.auth.updateUser({
-      password: newPassword,
+      password: newPassword
     });
     if (error) throw error;
   };
 
   const logout = async () => {
+    clearOAuthInProgressFlag();
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('pm_auth_redirect');
+      localStorage.removeItem('pm_auth_redirect');
+    }
     await supabase.auth.signOut();
     setCurrentUser(null);
     setUserData(null);
@@ -663,74 +617,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const channel = supabase
       .channel(channelName)
       .on(
-        "postgres_changes",
+        'postgres_changes',
         {
-          event: "*",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${currentUser.id}`,
+          event: '*',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${currentUser.id}`
         },
         (payload: any) => {
           if (!isSubscribed) return;
           const updatedRow = payload?.new;
           if (updatedRow && updatedRow.id === currentUser.id) {
             setUserData((prev) => {
+              if (prev && typeof updatedRow.pixels === 'number' && typeof prev.pixels === 'number') {
+                const diff = updatedRow.pixels - prev.pixels;
+                if (diff !== 0) {
+                  notifyPixelChange({
+                    userId: currentUser.id,
+                    amount: diff,
+                    actionName: diff > 0 ? 'Pixel Activity' : 'Pixel Deduction'
+                  }).catch(() => {});
+                }
+              }
               if (!prev) {
                 return {
                   id: updatedRow.id,
-                  email: updatedRow.email || currentUser.email || "",
-                  displayName:
-                    updatedRow.full_name ||
-                    (updatedRow.username
-                      ? `@${updatedRow.username}`
-                      : currentUser.displayName || "Pixel Member"),
-                  photoURL: updatedRow.avatar_url || currentUser.photoURL || "",
-                  role: updatedRow.role || "user",
+                  email: updatedRow.email || currentUser.email || '',
+                  displayName: updatedRow.full_name || (updatedRow.username ? `@${updatedRow.username}` : (currentUser.displayName || 'Pixel Member')),
+                  photoURL: updatedRow.avatar_url || currentUser.photoURL || '',
+                  role: updatedRow.role || 'user',
                   pixels: updatedRow.pixels || 0,
-                  status: updatedRow.is_suspended ? "suspended" : "active",
-                  bio: updatedRow.bio || "",
+                  status: updatedRow.is_suspended ? 'suspended' : 'active',
+                  bio: updatedRow.bio || '',
                   opportunitiesShared: updatedRow.opportunities_shared || 0,
                   approvedSubmissions: updatedRow.approved_submissions || 0,
                   referrals: updatedRow.referrals || 0,
                   contributions: updatedRow.contributions || 0,
                   badges: updatedRow.badges || [],
-                  referralId: updatedRow.referral_id || "",
-                  college: updatedRow.college || "",
-                  course: updatedRow.course || "",
-                  yearOfStudy: updatedRow.year_of_study || "",
-                  branch: updatedRow.branch || "",
-                  createdAt: new Date(
-                    updatedRow.created_at || Date.now(),
-                  ).getTime(),
+                  referralId: updatedRow.referral_id || '',
+                  college: updatedRow.college || '',
+                  course: updatedRow.course || '',
+                  yearOfStudy: updatedRow.year_of_study || '',
+                  branch: updatedRow.branch || '',
+                  createdAt: new Date(updatedRow.created_at || Date.now()).getTime()
                 };
               }
 
               return {
                 ...prev,
-                pixels:
-                  typeof updatedRow.pixels === "number"
-                    ? updatedRow.pixels
-                    : prev.pixels,
+                pixels: typeof updatedRow.pixels === 'number' ? updatedRow.pixels : prev.pixels,
                 bio: updatedRow.bio ?? prev.bio,
                 role: updatedRow.role ?? prev.role,
                 displayName: updatedRow.full_name ?? prev.displayName,
                 photoURL: updatedRow.avatar_url ?? prev.photoURL,
-                status: updatedRow.is_suspended ? "suspended" : "active",
-                opportunitiesShared:
-                  updatedRow.opportunities_shared ?? prev.opportunitiesShared,
-                approvedSubmissions:
-                  updatedRow.approved_submissions ?? prev.approvedSubmissions,
+                status: updatedRow.is_suspended ? 'suspended' : 'active',
+                opportunitiesShared: updatedRow.opportunities_shared ?? prev.opportunitiesShared,
+                approvedSubmissions: updatedRow.approved_submissions ?? prev.approvedSubmissions,
                 referrals: updatedRow.referrals ?? prev.referrals,
                 contributions: updatedRow.contributions ?? prev.contributions,
                 badges: updatedRow.badges ?? prev.badges,
                 college: updatedRow.college ?? prev.college,
                 course: updatedRow.course ?? prev.course,
                 yearOfStudy: updatedRow.year_of_study ?? prev.yearOfStudy,
-                branch: updatedRow.branch ?? prev.branch,
+                branch: updatedRow.branch ?? prev.branch
               };
             });
           }
-        },
+        }
       )
       .subscribe(() => {
         // Connected to postgres_changes
@@ -742,13 +695,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [currentUser?.id]);
 
-  const incrementPixels = (
-    delta: number,
-    _actionName?: string,
-    _reasonText?: string,
-    idempotencyKey?: string,
-  ) => {
+  const incrementPixels = (delta: number, actionName?: string, reasonText?: string, idempotencyKey?: string) => {
     if (!currentUser?.id) return;
+
+    // Trigger instant notification popup and bell notification
+    if (delta !== 0) {
+      notifyPixelChange({
+        userId: currentUser.id,
+        amount: delta,
+        actionName: actionName || (delta > 0 ? 'Pixel Reward' : 'Pixel Adjustment'),
+        reason: reasonText
+      }).catch(() => {});
+    }
 
     // Apply optimistic UI increment for immediate responsiveness
     setUserData((prev) => {
@@ -761,23 +719,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     (async () => {
       try {
         // If an explicit post reward was targeted, trigger server-verified RPC
-        if (
-          idempotencyKey &&
-          (idempotencyKey.startsWith("feed_post_") ||
-            idempotencyKey.startsWith("feed_hackathon_"))
-        ) {
-          const postId = idempotencyKey
-            .replace("feed_post_", "")
-            .replace("feed_hackathon_", "");
-          await (supabase.rpc as any)("reward_community_post_creation", {
-            p_post_id: postId,
+        if (idempotencyKey && (idempotencyKey.startsWith('feed_post_') || idempotencyKey.startsWith('feed_hackathon_'))) {
+          const postId = idempotencyKey.replace('feed_post_', '').replace('feed_hackathon_', '');
+          await (supabase.rpc as any)('reward_community_post_creation', {
+            p_post_id: postId
           });
         }
 
         // Fetch source-of-truth profile balance from Supabase (never blindly override via client update)
         await refreshProfile();
       } catch (err) {
-        console.warn("[incrementPixels] Sync note:", err);
+        console.warn('[incrementPixels] Sync note:', err);
         // On error, reconcile UI to verified database balance
         await refreshProfile().catch(() => {});
       }
@@ -802,7 +754,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         updatePassword,
         logout,
         refreshProfile,
-        incrementPixels,
+        incrementPixels
       }}
     >
       {!loading ? (

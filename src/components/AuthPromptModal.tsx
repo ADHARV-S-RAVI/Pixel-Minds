@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, X, LogIn, UserPlus } from '@/components/Icons';
+import { Users, X, LogIn, UserPlus } from '@/components/Icons';
 import { Link, useLocation } from 'react-router-dom';
 
 interface AuthPromptModalProps {
@@ -16,7 +16,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
   onClose,
   title = 'Join the Community',
   description = 'Sign in or create a free Pixel Minds account to like posts, join discussions, and earn Pixels.',
-  actionText = 'interact with community posts'
+  actionText: _actionText = 'interact with community posts'
 }) => {
   const location = useLocation();
   const redirectUrl = location.pathname + location.search;
@@ -41,14 +41,11 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white/95 dark:bg-[#11243D]/95 backdrop-blur-2xl border border-blue-500/20 p-6 sm:p-7 shadow-2xl text-[#0e1b33] dark:text-white">
-        {/* Glow decoration */}
-        <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-blue-500/15 blur-2xl" />
-
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl pm-glass-card bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 p-6 sm:p-7 shadow-2xl text-[#0e1b33] dark:text-white">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-700 dark:text-slate-300 bg-slate-100/80 dark:bg-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/20 transition cursor-pointer"
           aria-label="Close dialog"
         >
           <X size={18} />
@@ -57,7 +54,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
         {/* Modal Header */}
         <div className="flex flex-col items-center text-center">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-tr from-blue-600 to-sky-400 text-white shadow-md shadow-blue-500/20 mb-3.5">
-            <Sparkles size={24} />
+            <Users size={24} />
           </div>
           <h3 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0e1b33] dark:text-white">
             {title}
@@ -65,9 +62,6 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
           <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs">
             {description}
           </p>
-          <div className="mt-2 text-[11px] font-semibold text-blue-600 dark:text-sky-400 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 rounded-full border border-blue-200/60 dark:border-blue-800/40">
-            Sign in required to {actionText}
-          </div>
         </div>
 
         {/* Action Buttons */}
