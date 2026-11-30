@@ -431,7 +431,7 @@ textarea:not(:disabled) {
 }
 
 /* Mobile-optimized scrollbar suppression: Completely remove visible horizontal scrollbars on touch / small screens */
-@media (max-width: 1024px) {
+@media (max-width: 767px) {
   .overflow-x-auto,
   .overflow-x-scroll {
     scrollbar-width: none !important;
@@ -445,6 +445,35 @@ textarea:not(:disabled) {
   }
 }
 
+
+@media (min-width: 768px) {
+  .pm-scrollbar-x {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  }
+  .pm-scrollbar-x::-webkit-scrollbar {
+    height: 5px;
+  }
+  .pm-scrollbar-x::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .pm-scrollbar-x::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 9999px;
+  }
+  .pm-scrollbar-x::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.7);
+  }
+  .dark .pm-scrollbar-x {
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  }
+  .dark .pm-scrollbar-x::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+  }
+  .dark .pm-scrollbar-x::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.5);
+  }
+}
 
 /* ================= DARK MODE OVERRIDES (Obsidian Black Glass) ================= */
 html.dark,
