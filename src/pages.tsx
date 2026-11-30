@@ -440,7 +440,7 @@ export function Landing() {
                             ? 'bg-indigo-100/90 text-indigo-700 border border-indigo-200'
                             : isMember
                             ? 'bg-blue-100/90 text-blue-700 border border-blue-200'
-                            : 'bg-slate-100 text-slate-700 border border-slate-200'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-indigo-500/15 dark:text-indigo-200 dark:border-indigo-400/30'
                         }`}
                       >
                         {isOpp ? (
@@ -519,11 +519,11 @@ export function Landing() {
                     {/* Top Badges Row */}
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100/90 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
-                          <I size={12} className="text-blue-600 shrink-0" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100/90 dark:bg-blue-500/20 border border-blue-200/80 dark:border-blue-400/30 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:text-blue-200">
+                          <I size={12} className="text-blue-600 dark:text-blue-300 shrink-0" />
                           <span className="truncate">{o.cat || 'Hackathon'}</span>
                         </span>
-                        <span className="inline-flex items-center rounded-full bg-slate-100/90 border border-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        <span className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-sky-500/15 border border-slate-200/80 dark:border-sky-400/30 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-sky-200">
                           {o.mode}
                         </span>
                       </div>
@@ -855,8 +855,8 @@ export function Opportunities() {
         </div>
       )}
 
-      {/* Category Filter Chips with no horizontal scrollbar on mobile */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide">
+      {/* Category Filter Chips: touch-swipe on mobile, thin conditional scrollbar on desktop */}
+      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1.5 md:mx-0 md:px-0 md:pb-2 md:pm-scrollbar-x">
         <button
           onClick={() => {
             setSp((prev) => {
@@ -1341,32 +1341,48 @@ export function OppDetail() {
             </div>
           </Card>
 
-          <Card className="p-5 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33] space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#8C827A]">Your Referral Link</h3>
-            <p className="text-xs text-[#5D574F]">
-              Code <b className="font-bold text-[#16171D]">{code}</b>. Earn <span className="font-bold text-[#C5A059]">+25 Pixels</span> when peers register via your link.
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <input
-                readOnly
-                value={ref}
-                onFocus={(e) => e.target.select()}
-                className="min-w-0 flex-1 rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-xs font-mono text-[#2D2A26] outline-none"
-              />
-              <Btn
-                v="outline"
-                aria-label="Copy link"
-                onClick={() => {
-                  copy(ref);
-                  if (user?.uid && o?.id) {
-                    recordOpportunityShare(user.uid, String(o.id));
-                  }
-                }}
-                className="!min-h-9 !px-3 !rounded-xl"
-              >
-                <Copy size={14} />
-              </Btn>
-            </div>
+          <Card className="p-5 pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm text-slate-900 dark:text-slate-100 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Referral Link</h3>
+            {user ? (
+              <>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Code <b className="font-bold text-slate-900 dark:text-white">{code}</b>. Earn <span className="font-bold text-amber-600 dark:text-amber-400">+25 Pixels</span> when peers register via your link.
+                </p>
+                <div className="mt-2.5 flex gap-2">
+                  <input
+                    readOnly
+                    value={ref}
+                    onFocus={(e) => e.target.select()}
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 outline-none"
+                  />
+                  <Btn
+                    v="outline"
+                    aria-label="Copy link"
+                    onClick={() => {
+                      copy(ref);
+                      if (user?.uid && o?.id) {
+                        recordOpportunityShare(user.uid, String(o.id));
+                      }
+                    }}
+                    className="!min-h-9 !px-3 !rounded-xl"
+                  >
+                    <Copy size={14} />
+                  </Btn>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Login to access your referral link and earn +25 Pixels when peers register.
+                </p>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center w-full min-h-9 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+                >
+                  Login to access your referral link
+                </Link>
+              </div>
+            )}
           </Card>
         </aside>
       </div>
