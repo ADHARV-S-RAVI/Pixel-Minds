@@ -213,15 +213,15 @@ export function ReferralPanel() {
         </div>
       )}
 
-      <div className="rounded-3xl pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 p-5 sm:p-6 shadow-sm text-[#0e1b33]">
+      <div className="rounded-3xl pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 p-5 sm:p-6 shadow-sm text-slate-900 dark:text-slate-100">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-[#0e1b33] text-sm sm:text-base">Your Referral Journey</h3>
-            <p className="text-xs text-slate-500 mt-0.5">How you earn Pixels by inviting friends</p>
+            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">Your Referral Journey</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">How you earn Pixels by inviting friends</p>
           </div>
           <button
             onClick={() => setK(k + 1)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/80 hover:bg-white border border-slate-200/80 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 transition shadow-2xs cursor-pointer"
           >
             <RotateCcw size={13} />
             <span>Replay</span>

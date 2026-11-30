@@ -19,6 +19,7 @@ import { validateReferralCode, recordReferralSignup } from '../services/referral
 import { checkUsernameAvailable, updateUserProfile } from '../services/users';
 import { COURSE_OPTIONS, getBranchesForCourse } from '../data/academicOptions';
 import { safeRedirectUrl } from '../utils/text';
+import { validateFullName, validateUsername } from '../utils/moderation';
 
 export function Signup() {
   // Wizard navigation: step 1 (Account: Email & Password), step 2 (Profile & Academic Details), or 'otp'
@@ -34,6 +35,7 @@ export function Signup() {
 
   // Step 2: Name & Username (Compulsory)
   const [name, setName] = useState('');
+  const [fullNameError, setFullNameError] = useState<string | null>(null);
   const [username, setUsername] = useState('');
   const [usernameStatus, setUsernameStatus] = useState<{
     checking: boolean;
@@ -112,32 +114,13 @@ export function Signup() {
       return;
     }
 
-    if (raw.length < 3) {
+    const usernameCheck = validateUsername(raw);
+    if (!usernameCheck.valid) {
       setUsernameStatus({
         checking: false,
         valid: false,
         available: false,
-        message: 'Username must be at least 3 characters.'
-      });
-      return;
-    }
-
-    if (raw.length > 20) {
-      setUsernameStatus({
-        checking: false,
-        valid: false,
-        available: false,
-        message: 'Username cannot exceed 20 characters.'
-      });
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(raw)) {
-      setUsernameStatus({
-        checking: false,
-        valid: false,
-        available: false,
-        message: 'Only letters, numbers, and underscores allowed.'
+        message: usernameCheck.error || 'Invalid username.'
       });
       return;
     }
@@ -313,19 +296,17 @@ export function Signup() {
     setSuccessMsg('');
 
     const cleanName = name.trim();
-    if (!cleanName) {
-      setError('Please enter your full name.');
+    const nameCheck = validateFullName(cleanName);
+    if (!nameCheck.valid) {
+      setFullNameError(nameCheck.error || 'Invalid full name.');
+      setError(nameCheck.error || 'Please enter a valid full name.');
       return;
     }
 
     const cleanUsername = username.trim().toLowerCase();
-    if (!cleanUsername) {
-      setError('Please choose a username.');
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
-      setError('Username must be 3-20 characters: letters, numbers, and underscores only.');
+    const usernameCheck = validateUsername(cleanUsername);
+    if (!usernameCheck.valid) {
+      setError(usernameCheck.error || 'Please choose a valid username.');
       return;
     }
 
@@ -894,10 +875,24 @@ export function Signup() {
                       type="text"
                       required
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="block w-full px-4 py-2.5 pm-glass-input rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500 dark:focus:border-sky-400 transition-all"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setName(val);
+                        if (!val.trim()) {
+                          setFullNameError(null);
+                        } else {
+                          const res = validateFullName(val);
+                          setFullNameError(res.valid ? null : (res.error || 'Invalid full name.'));
+                        }
+                      }}
+                      className={`block w-full px-4 py-2.5 pm-glass-input rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none transition-all ${
+                        fullNameError ? '!border-rose-500 focus:!border-rose-500' : 'focus:border-blue-500 dark:focus:border-sky-400'
+                      }`}
                       placeholder="Jane Doe"
                     />
+                    {fullNameError && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-500">{fullNameError}</p>
+                    )}
                   </div>
 
                   {/* Username (Compulsory with star) */}

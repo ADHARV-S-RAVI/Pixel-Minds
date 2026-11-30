@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import { Shield, ArrowLeft, CheckCircle2 } from '@/components/Icons';
+import { Link } from "react-router-dom";
+import { Shield, ArrowLeft, CheckCircle2 } from "@/components/Icons";
 
 export function PrivacyPolicy() {
   const lastUpdated = 'November 29, 2026';
@@ -28,7 +28,11 @@ export function PrivacyPolicy() {
           Privacy Policy
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          Last Updated: <span className="font-medium text-slate-700 dark:text-slate-300">{lastUpdated}</span> · Phased Compliance Implementation
+          Last Updated:{" "}
+          <span className="font-medium text-slate-700 dark:text-slate-300">
+            {lastUpdated}
+          </span>{" "}
+          · Phased Compliance Implementation
         </p>
         <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Pixel Minds (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) values your trust and is committed to protecting your personal data.
@@ -216,7 +220,10 @@ export function PrivacyPolicy() {
 
       {/* Footer Navigation Link */}
       <div className="mt-12 pt-6 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-        <Link to="/terms" className="text-sky-600 dark:text-sky-400 hover:underline font-bold">
+        <Link
+          to="/terms"
+          className="text-sky-600 dark:text-sky-400 hover:underline font-bold"
+        >
           View Terms &amp; Conditions &rarr;
         </Link>
         <span>Pixel Minds &copy; {currentYear}</span>

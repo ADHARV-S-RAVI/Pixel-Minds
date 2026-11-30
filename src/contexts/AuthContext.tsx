@@ -6,6 +6,7 @@ import { getUserProfile, createUserProfile, updateUserProfile, generateUniqueUse
 import { recordReferralSignup } from '../services/referrals';
 import { notifyPixelChange } from '../services/notifications';
 import { getAuthRedirectUrl } from '../utils/authRedirect';
+import { validateFullName, validateUsername } from '../utils/moderation';
 
 // User interface bridging Supabase Auth User with legacy uid/id properties
 export interface AuthUser extends SupabaseAuthUser {
@@ -180,14 +181,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const profile = await getUserProfile(uid);
           if (profile) {
+            const profileUpdates: Partial<User> = {};
+            if (profile.displayName && !validateFullName(profile.displayName).valid) {
+              profile.displayName = 'Pixel Builder';
+              profileUpdates.displayName = 'Pixel Builder';
+            }
             // If profile exists but username is missing, assign or auto-generate fallback without modal
             if (!profile.username) {
-              const desired = (extraDetails?.username || authUser?.user_metadata?.username || '').toLowerCase().trim();
+              const rawDesired = (extraDetails?.username || authUser?.user_metadata?.username || '').toLowerCase().trim();
+              const desired = rawDesired && validateUsername(rawDesired).valid ? rawDesired : '';
               const u = desired || (await generateUniqueUsername(authUser?.email, profile.displayName));
               if (u) {
-                await updateUserProfile(uid, { username: u }).catch(() => {});
+                profileUpdates.username = u;
                 profile.username = u;
               }
+            }
+            if (Object.keys(profileUpdates).length > 0) {
+              await updateUserProfile(uid, profileUpdates).catch(() => {});
             }
             await handleReferralAttribution(uid, authUser);
             return profile;
@@ -204,12 +214,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Fallback: If DB trigger hasn't populated profile yet, attempt safe non-overwriting creation
       if (authUser) {
         try {
-          const desired = (extraDetails?.username || authUser.user_metadata?.username || '').toLowerCase().trim();
-          const autoUsername = desired || (await generateUniqueUsername(authUser.email, extraDetails?.name || authUser.user_metadata?.full_name));
+          const rawName = extraDetails?.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || '';
+          const safeName = rawName && validateFullName(rawName).valid ? rawName.trim() : 'Pixel Builder';
+          const rawDesired = (extraDetails?.username || authUser.user_metadata?.username || '').toLowerCase().trim();
+          const desired = rawDesired && validateUsername(rawDesired).valid ? rawDesired : '';
+          const autoUsername = desired || (await generateUniqueUsername(authUser.email, safeName));
 
           const profile = await createUserProfile(uid, {
             email: authUser.email || '',
-            displayName: extraDetails?.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || (autoUsername ? `@${autoUsername}` : (authUser.email ? authUser.email.split('@')[0] : 'Pixel Member')),
+            displayName: safeName,
             username: autoUsername || undefined,
             photoURL: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '',
             college: extraDetails?.college || authUser.user_metadata?.college,

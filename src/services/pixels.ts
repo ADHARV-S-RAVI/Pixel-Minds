@@ -113,7 +113,7 @@ export const getPixelTransactions = async (userId?: string): Promise<PixelTransa
       .from('pixel_transactions')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(userId ? 50 : 500);
 
     if (userId) {
       query = query.eq('user_id', userId);
