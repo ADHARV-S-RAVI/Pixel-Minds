@@ -40,7 +40,7 @@ describe("Phase 4: Automated Security Verification & Regression Suite", () => {
         username: "alex",
         password: "SuperSecretPassword123!",
         token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
-        apiKey: "pm_live_998877665544332211",
+        apiKey: "test-api-key-placeholder",
         session_id: "sess_123456789",
       };
 

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { recordReferralSignup } from './referrals';
+import { validateUsername } from '../utils/moderation';
 import type { User } from '../types';
 
 /**
@@ -106,6 +107,9 @@ export const generateFallbackUsername = (email?: string, name?: string): string 
   }
   if (base.length < 3) {
     base = (base + '_pm').substring(0, 15);
+  }
+  if (!validateUsername(base).valid) {
+    return `builder_${Math.floor(1000 + Math.random() * 9000)}`;
   }
   return base;
 };
@@ -297,17 +301,9 @@ export const checkUsernameAvailable = async (
   excludeUserId?: string
 ): Promise<{ available: boolean; error?: string }> => {
   const normalized = (username || '').toLowerCase().trim();
-  if (!normalized) {
-    return { available: false, error: 'Username is required.' };
-  }
-  if (normalized.length < 3) {
-    return { available: false, error: 'Username must be at least 3 characters.' };
-  }
-  if (normalized.length > 20) {
-    return { available: false, error: 'Username cannot exceed 20 characters.' };
-  }
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(normalized)) {
-    return { available: false, error: 'Only letters, numbers, and underscores allowed.' };
+  const modCheck = validateUsername(normalized);
+  if (!modCheck.valid) {
+    return { available: false, error: modCheck.error || 'Invalid username.' };
   }
 
   // 1. Try RPC check_username_available

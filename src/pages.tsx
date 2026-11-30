@@ -3254,15 +3254,9 @@ export function Admin() {
 
   // Admin Search, Filter & Pagination State
   const ADMIN_PAGE_SIZE = 12;
-  const [subSearch, setSubSearch] = useState('');
-  const [subPage, setSubPage] = useState(1);
   const [repSearch, setRepSearch] = useState('');
   const [repPage, setRepPage] = useState(1);
-  const [postSearch, setPostSearch] = useState('');
   const [postPage, setPostPage] = useState(1);
-  const [annSearch, setAnnSearch] = useState('');
-  const [annPage, setAnnPage] = useState(1);
-  const [notifSearch, setNotifSearch] = useState('');
   const [notifPage, setNotifPage] = useState(1);
   const [userSearch, setUserSearch] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'suspended' | 'admin'>('all');
@@ -3274,11 +3268,7 @@ export function Admin() {
   const [logTargetFilter, setLogTargetFilter] = useState<string>('all');
   const [logPage, setLogPage] = useState(1);
 
-  useEffect(() => { setSubPage(1); }, [subSearch]);
   useEffect(() => { setRepPage(1); }, [repSearch, reportFilter]);
-  useEffect(() => { setPostPage(1); }, [postSearch]);
-  useEffect(() => { setAnnPage(1); }, [annSearch]);
-  useEffect(() => { setNotifPage(1); }, [notifSearch]);
   useEffect(() => { setUserPage(1); }, [userSearch, userStatusFilter]);
   useEffect(() => { setPixelPage(1); }, [pixelSearch, pixelTypeFilter]);
   useEffect(() => { setLogPage(1); }, [logSearch, logTargetFilter]);
@@ -4181,26 +4171,8 @@ export function Admin() {
               <div className="px-4 pb-4">
                 <Pagination
                   currentPage={postPage}
-                  totalPages={Math.ceil(
-                    (postSearch.trim()
-                      ? communityPosts.filter((p) =>
-                          [p.user, p.title, p.description, p.text, p.category, p.source]
-                            .filter(Boolean)
-                            .some((v) => String(v).toLowerCase().includes(postSearch.trim().toLowerCase()))
-                        )
-                      : communityPosts
-                    ).length / ADMIN_PAGE_SIZE
-                  )}
-                  totalItems={
-                    (postSearch.trim()
-                      ? communityPosts.filter((p) =>
-                          [p.user, p.title, p.description, p.text, p.category, p.source]
-                            .filter(Boolean)
-                            .some((v) => String(v).toLowerCase().includes(postSearch.trim().toLowerCase()))
-                        )
-                      : communityPosts
-                    ).length
-                  }
+                  totalPages={Math.ceil(communityPosts.length / ADMIN_PAGE_SIZE)}
+                  totalItems={communityPosts.length}
                   pageSize={ADMIN_PAGE_SIZE}
                   onPageChange={setPostPage}
                 />
@@ -4591,26 +4563,8 @@ export function Admin() {
               <div className="px-4 pb-4">
                 <Pagination
                   currentPage={notifPage}
-                  totalPages={Math.ceil(
-                    (notifSearch.trim()
-                      ? adminNotifications.filter((n) =>
-                          [n.title, n.message, n.targetDescription, n.type, n.link]
-                            .filter(Boolean)
-                            .some((v) => String(v).toLowerCase().includes(notifSearch.trim().toLowerCase()))
-                        )
-                      : adminNotifications
-                    ).length / ADMIN_PAGE_SIZE
-                  )}
-                  totalItems={
-                    (notifSearch.trim()
-                      ? adminNotifications.filter((n) =>
-                          [n.title, n.message, n.targetDescription, n.type, n.link]
-                            .filter(Boolean)
-                            .some((v) => String(v).toLowerCase().includes(notifSearch.trim().toLowerCase()))
-                        )
-                      : adminNotifications
-                    ).length
-                  }
+                  totalPages={Math.ceil(adminNotifications.length / ADMIN_PAGE_SIZE)}
+                  totalItems={adminNotifications.length}
                   pageSize={ADMIN_PAGE_SIZE}
                   onPageChange={setNotifPage}
                 />

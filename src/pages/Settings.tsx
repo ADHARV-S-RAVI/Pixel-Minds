@@ -21,6 +21,7 @@ import {
   COURSE_OPTIONS,
   getBranchesForCourse
 } from '../data/academicOptions';
+import { validateFullName, validateUsername } from '../utils/moderation';
 
 export function Settings() {
   const { userProfile, user, refreshProfile, resetPasswordForEmail, verifyRecoveryOtp, updatePassword } = useAuth();
@@ -29,6 +30,7 @@ export function Settings() {
 
   // Profile details state
   const [nameInput, setNameInput] = useState(userProfile?.displayName || '');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [usernameInput, setUsernameInput] = useState(userProfile?.username || '');
   const [usernameStatus, setUsernameStatus] = useState<{
     checking: boolean;
@@ -110,32 +112,13 @@ export function Settings() {
       return;
     }
 
-    if (raw.length < 3) {
+    const usernameCheck = validateUsername(raw);
+    if (!usernameCheck.valid) {
       setUsernameStatus({
         checking: false,
         valid: false,
         available: false,
-        message: 'Username must be at least 3 characters.'
-      });
-      return;
-    }
-
-    if (raw.length > 20) {
-      setUsernameStatus({
-        checking: false,
-        valid: false,
-        available: false,
-        message: 'Username cannot exceed 20 characters.'
-      });
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(raw)) {
-      setUsernameStatus({
-        checking: false,
-        valid: false,
-        available: false,
-        message: 'Only letters, numbers, and underscores are allowed.'
+        message: usernameCheck.error || 'Invalid username.'
       });
       return;
     }
@@ -174,10 +157,19 @@ export function Settings() {
     e.preventDefault();
     if (!user?.uid) return;
 
+    const cleanName = nameInput.trim();
+    const nameCheck = validateFullName(cleanName);
+    if (!nameCheck.valid) {
+      setNameError(nameCheck.error || 'Invalid full name.');
+      say(nameCheck.error || 'Please enter a valid full name.');
+      return;
+    }
+
     const cleanUsername = usernameInput.trim().toLowerCase();
     if (cleanUsername) {
-      if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
-        say('Username must be 3-20 characters: letters, numbers, and underscores only.');
+      const usernameCheck = validateUsername(cleanUsername);
+      if (!usernameCheck.valid) {
+        say(usernameCheck.error || 'Please enter a valid username.');
         return;
       }
       if (usernameStatus && !usernameStatus.available && !usernameStatus.checking) {
@@ -374,10 +366,24 @@ export function Settings() {
                 <input
                   type="text"
                   value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="w-full rounded-xl border border-black/10 bg-white/80 px-3.5 py-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNameInput(val);
+                    if (!val.trim()) {
+                      setNameError(null);
+                    } else {
+                      const res = validateFullName(val);
+                      setNameError(res.valid ? null : (res.error || 'Invalid full name.'));
+                    }
+                  }}
+                  className={`w-full rounded-xl border ${
+                    nameError ? 'border-rose-500 bg-rose-50/20' : 'border-black/10 bg-white/80'
+                  } px-3.5 py-2.5 text-xs outline-none focus:border-[#C5A059] text-[#16171D]`}
                   placeholder="Your Name"
                 />
+                {nameError && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600">{nameError}</p>
+                )}
               </div>
 
               <div>
