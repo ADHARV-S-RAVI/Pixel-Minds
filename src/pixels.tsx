@@ -140,6 +140,23 @@ export function ReferralPanel() {
     .filter((r) => r.status === 'completed')
     .reduce((sum, r) => sum + (r.pixelsRewarded || 25), 0);
 
+  if (!user) {
+    return (
+      <div className="rounded-3xl pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 p-6 text-center shadow-sm text-slate-900 dark:text-slate-100 space-y-3">
+        <h3 className="text-base font-bold">Login to access your referral link</h3>
+        <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+          Sign in to your Pixel Minds account to generate your unique referral link, track invited friends, and earn +25 Pixels per signup.
+        </p>
+        <a
+          href="/login"
+          className="inline-flex items-center justify-center min-h-9 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+        >
+          Login to Continue
+        </a>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-3">
@@ -148,29 +165,29 @@ export function ReferralPanel() {
           ['Successful Joined', joinedCount, ''],
           ['Pixels Earned', pixelsEarned, '+']
         ].map(([l, v, p]) => (
-          <div key={l as string} className="rounded-2xl pm-glass-card bg-white/80 backdrop-blur-xl border border-white/90 p-4 text-center shadow-xs text-[#0e1b33]">
-            <p className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500 sm:text-3xl">
+          <div key={l as string} className="rounded-2xl pm-glass-card bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 p-4 text-center shadow-xs text-slate-900 dark:text-slate-100">
+            <p className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-sky-500 dark:from-blue-400 dark:to-sky-400 sm:text-3xl">
               <Count n={v as number} pre={p as string} />
             </p>
-            <p className="mt-1 text-xs font-semibold text-slate-500">{l}</p>
+            <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{l}</p>
           </div>
         ))}
       </div>
 
       {/* Your Unique Referral Code & Link Card */}
       {myReferralCode && (
-        <div className="rounded-3xl pm-glass-card bg-gradient-to-br from-blue-50/90 via-sky-50/70 to-white/90 backdrop-blur-xl border border-blue-200/80 p-5 sm:p-6 shadow-sm text-[#0e1b33]">
+        <div className="rounded-3xl pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 p-5 sm:p-6 shadow-sm text-slate-900 dark:text-slate-100">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600">  
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                 <span>Your Unique Referral Link</span>
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Share this link or your code <b className="font-mono text-blue-900 bg-blue-100/80 px-1.5 py-0.5 rounded-md">{myReferralCode}</b> with friends. Earn <span className="font-bold text-amber-600">+25 Pixels</span> when they sign up!
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Share this link or your code <b className="font-mono text-blue-900 dark:text-blue-200 bg-blue-100/80 dark:bg-blue-500/20 px-1.5 py-0.5 rounded-md">{myReferralCode}</b> with friends. Earn <span className="font-bold text-amber-600 dark:text-amber-400">+25 Pixels</span> when they sign up!
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100/70 text-blue-700 text-xs font-bold border border-blue-200">
+              <span className="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100/70 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200/80 dark:border-blue-500/30">
                 +25 Pixels / Signup
               </span>
             </div>
@@ -181,7 +198,7 @@ export function ReferralPanel() {
               readOnly
               value={myReferralLink}
               onFocus={(e) => e.target.select()}
-              className="min-w-0 flex-1 rounded-xl border border-blue-200/90 bg-white/95 px-3.5 py-2 text-xs font-mono text-[#0e1b33] outline-none select-all shadow-2xs"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none select-all shadow-2xs"
             />
             <button
               onClick={handleCopyLink}
@@ -776,10 +793,6 @@ export function Leaderboard() {
       <section className="rounded-[28px] pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/90 dark:border-slate-800 p-6 sm:p-8 shadow-sm text-[#0e1b33] dark:text-slate-100 space-y-6">
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 dark:bg-blue-950/80 border border-blue-200/80 dark:border-blue-800/80 px-3 py-1 text-xs font-bold text-blue-700 dark:text-blue-300 shadow-2xs mb-2">
-              
-              <span>Platform Rewards &amp; Reputation</span>
-            </div>
             <h2 className="text-xl sm:text-2xl font-black text-[#0e1b33] dark:text-white tracking-tight">
               How to Earn Pixels
             </h2>

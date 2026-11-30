@@ -783,8 +783,8 @@ export function SubmitOpportunity() {
         </div>
       )}
 
-      {/* Mobile 3-Step Wizard Indicator (Mobile Only) */}
-      <div className="block md:hidden w-full space-y-2">
+      {/* 3-Step Wizard Indicator */}
+      <div className="block w-full space-y-2">
         <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 px-1">
           <span>Step {mobileStep} of 3</span>
           <span className="text-slate-500 dark:text-slate-400 font-medium">
@@ -846,7 +846,7 @@ export function SubmitOpportunity() {
         {/* ==================================================== */}
         <section
           className={`pm-glass-card rounded-3xl p-6 space-y-4 ${
-            mobileStep !== 1 ? 'hidden md:block' : 'block'
+            mobileStep !== 1 ? 'hidden' : 'block'
           }`}
         >
           <div className="border-b border-slate-200/80 dark:border-white/10 pb-3">
@@ -1032,7 +1032,7 @@ export function SubmitOpportunity() {
           </div>
 
           {/* Section 1 Mobile Actions */}
-          <div className="md:hidden pt-4 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -1058,7 +1058,7 @@ export function SubmitOpportunity() {
         {/* ==================================================== */}
         <section
           className={`pm-glass-card rounded-3xl p-6 space-y-4 ${
-            mobileStep !== 2 ? 'hidden md:block' : 'block'
+            mobileStep !== 2 ? 'hidden' : 'block'
           }`}
         >
           <div className="border-b border-slate-200/80 dark:border-white/10 pb-3">
@@ -1238,7 +1238,7 @@ export function SubmitOpportunity() {
           </div>
 
           {/* Section 2 Mobile Actions */}
-          <div className="md:hidden pt-4 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setMobileStep(1)}
@@ -1264,7 +1264,7 @@ export function SubmitOpportunity() {
         {/* ==================================================== */}
         <section
           className={`pm-glass-card rounded-3xl p-6 space-y-5 ${
-            mobileStep !== 3 ? 'hidden md:block' : 'block'
+            mobileStep !== 3 ? 'hidden' : 'block'
           }`}
         >
           <div className="border-b border-slate-200/80 dark:border-white/10 pb-3">
@@ -1395,7 +1395,7 @@ export function SubmitOpportunity() {
             <button
               type="button"
               onClick={() => setMobileStep(2)}
-              className="md:hidden rounded-full px-4 py-2 text-xs font-bold pm-glass-control text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="rounded-full px-4 py-2 text-xs font-bold pm-glass-control text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               Back
             </button>

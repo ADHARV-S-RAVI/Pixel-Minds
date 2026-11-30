@@ -39,18 +39,22 @@ export function Notifications() {
       if (data.length === 0) {
         const welcomeKey = `pm_notif_read_welcome_${user.uid}`;
         const isWelcomeRead = localStorage.getItem(welcomeKey) === 'true';
-        const welcomeNotif: AppNotification = {
-          id: `welcome_${user.uid}`,
-          notificationId: 'welcome',
-          title: 'Welcome to Pixel Minds!',
-          message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
-          type: 'pixel',
-          link: '/opportunities',
-          isRead: isWelcomeRead,
-          readAt: isWelcomeRead ? Date.now() : null,
-          createdAt: Date.now()
-        };
-        setNotifications([welcomeNotif]);
+        if (isWelcomeRead) {
+          setNotifications([]);
+        } else {
+          const welcomeNotif: AppNotification = {
+            id: `welcome_${user.uid}`,
+            notificationId: 'welcome',
+            title: 'Welcome to Pixel Minds!',
+            message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
+            type: 'pixel',
+            link: '/opportunities',
+            isRead: false,
+            readAt: null,
+            createdAt: Date.now()
+          };
+          setNotifications([welcomeNotif]);
+        }
       } else {
         setNotifications(data);
       }

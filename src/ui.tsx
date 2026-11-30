@@ -419,7 +419,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
               <span>Scholarship</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 border border-slate-200/80 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 dark:bg-indigo-500/15 border border-slate-200/80 dark:border-indigo-400/30 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-indigo-200">
               <span>{o.cat}</span>
             </span>
           )}
