@@ -38,22 +38,26 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
     try {
       const data = await getUserNotifications(user.uid);
 
-      // If user has zero notifications in database, provide a friendly welcome notification
+      // If user has zero notifications in database, show welcome notification only if not yet read
       if (data.length === 0) {
         const welcomeKey = `pm_notif_read_welcome_${user.uid}`;
         const isWelcomeRead = localStorage.getItem(welcomeKey) === 'true';
-        const welcomeNotif: AppNotification = {
-          id: `welcome_${user.uid}`,
-          notificationId: 'welcome',
-          title: 'Welcome to Pixel Minds!',
-          message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
-          type: 'pixel',
-          link: '/opportunities',
-          isRead: isWelcomeRead,
-          readAt: isWelcomeRead ? Date.now() : null,
-          createdAt: Date.now()
-        };
-        setNotifications([welcomeNotif]);
+        if (isWelcomeRead) {
+          setNotifications([]);
+        } else {
+          const welcomeNotif: AppNotification = {
+            id: `welcome_${user.uid}`,
+            notificationId: 'welcome',
+            title: 'Welcome to Pixel Minds!',
+            message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
+            type: 'pixel',
+            link: '/opportunities',
+            isRead: false,
+            readAt: null,
+            createdAt: Date.now()
+          };
+          setNotifications([welcomeNotif]);
+        }
       } else {
         setNotifications(data);
       }
