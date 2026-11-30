@@ -1,4 +1,4 @@
-# robots.txt for Pixel Minds (https://pixelminds.tech)
+# robots.txt for Pixel Minds (https://pixel-minds.tech)
 User-agent: *
 Allow: /
 Allow: /explore
@@ -22,4 +22,4 @@ Disallow: /bookmarks
 Disallow: /notifications
 Disallow: /api/
 
-Sitemap: https://pixelminds.tech/sitemap.xml
+Sitemap: https://pixel-minds.tech/sitemap.xml

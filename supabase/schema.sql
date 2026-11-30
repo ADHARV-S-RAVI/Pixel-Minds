@@ -710,6 +710,91 @@ CREATE TRIGGER on_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
+-- Trigger: Enforce profanity & reserved-word moderation on public.profiles
+CREATE OR REPLACE FUNCTION public.enforce_profile_name_moderation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_is_admin BOOLEAN := FALSE;
+  v_clean_username TEXT;
+  v_norm_user TEXT;
+  v_norm_user_l TEXT;
+  v_clean_name TEXT;
+  v_norm_name TEXT;
+  v_norm_name_l TEXT;
+  v_profanity_re CONSTANT TEXT := '(fuck|fuk|fck|shit|bitch|asshole|arsehole|bastard|dick|cock|cunt|pussy|whore|slut|twat|wanker|motherfucker|mofo|porn|hentai|nsfw|nude|boobs|penis|vagina|dildo|nigger|nigga|faggot|retard|chink|kike|pedo|rapist|rape|molest|incest|madarchod|bhenchod|behenchod|bhosdike|bsdk|chutiya|chutiye|lund|lauda|lavda|gaand|gandu|randi|harami|haramzada|kamina|kutti|kutiya|bhadwa|chinal|bakchod)';
+  v_reserved_re CONSTANT TEXT := '(admin|administrator|moderator|pixelmind|support|staff|official|system|owner|founder|helpdesk|security)';
+BEGIN
+  BEGIN
+    v_is_admin := public.is_admin();
+  EXCEPTION WHEN OTHERS THEN
+    v_is_admin := FALSE;
+  END;
+
+  IF NEW.username IS NOT NULL AND BTRIM(NEW.username) <> '' THEN
+    v_clean_username := LOWER(BTRIM(NEW.username));
+
+    IF NOT v_is_admin THEN
+      IF v_clean_username !~ '^[a-z0-9_]{3,20}$'
+         OR v_clean_username ~ '^_'
+         OR v_clean_username ~ '_$'
+         OR v_clean_username ~ '__' THEN
+        RAISE EXCEPTION 'Invalid username format: must be 3-20 lowercase alphanumeric characters or underscores, without leading, trailing, or consecutive underscores.';
+      END IF;
+    END IF;
+
+    v_norm_user := regexp_replace(translate(regexp_replace(v_clean_username, '[_\-\.\s]+', '', 'g'), '0134578@$', 'oieastbas'), '(.)\1+', '\1', 'g');
+    v_norm_user_l := regexp_replace(translate(regexp_replace(v_clean_username, '[_\-\.\s]+', '', 'g'), '0134578@$', 'oleastbas'), '(.)\1+', '\1', 'g');
+
+    IF NOT v_is_admin AND (
+      v_norm_user ~ v_reserved_re
+      OR v_norm_user_l ~ v_reserved_re
+      OR v_clean_username ~ '(^|_)(mod|root)(_|$)'
+    ) THEN
+      RAISE EXCEPTION 'Username uses a reserved or impersonation term.';
+    END IF;
+
+    IF v_norm_user ~ v_profanity_re
+       OR v_norm_user_l ~ v_profanity_re
+       OR v_clean_username ~ '(^|_)(mc|bc|fag|cum|tit|ass|sex)(_|$)' THEN
+      RAISE EXCEPTION 'Username contains inappropriate or prohibited language.';
+    END IF;
+
+    NEW.username := v_clean_username;
+  END IF;
+
+  IF NEW.full_name IS NOT NULL AND BTRIM(NEW.full_name) <> '' THEN
+    v_clean_name := LOWER(BTRIM(NEW.full_name));
+    v_norm_name := regexp_replace(translate(regexp_replace(v_clean_name, '[^a-z0-9@$]+', '', 'g'), '0134578@$', 'oieastbas'), '(.)\1+', '\1', 'g');
+    v_norm_name_l := regexp_replace(translate(regexp_replace(v_clean_name, '[^a-z0-9@$]+', '', 'g'), '0134578@$', 'oleastbas'), '(.)\1+', '\1', 'g');
+
+    IF NOT v_is_admin AND (
+      v_norm_name ~ v_reserved_re
+      OR v_norm_name_l ~ v_reserved_re
+      OR v_clean_name ~ '(^|[^a-z0-9])(mod|root)([^a-z0-9]|$)'
+    ) THEN
+      RAISE EXCEPTION 'Full name cannot contain reserved or impersonation terms.';
+    END IF;
+
+    IF v_norm_name ~ v_profanity_re
+       OR v_norm_name_l ~ v_profanity_re
+       OR v_clean_name ~ '(^|[^a-z0-9])(mc|bc|fag|cum|tit|ass|sex)([^a-z0-9]|$)' THEN
+      RAISE EXCEPTION 'Full name contains inappropriate or prohibited language.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS tr_enforce_profile_name_moderation ON public.profiles;
+CREATE TRIGGER tr_enforce_profile_name_moderation
+BEFORE INSERT OR UPDATE OF username, full_name ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.enforce_profile_name_moderation();
+
 -- Trigger: Automatically and securely update user pixels when a pixel_transaction is recorded
 CREATE OR REPLACE FUNCTION public.handle_pixel_transaction()
 RETURNS TRIGGER

@@ -616,23 +616,19 @@ export function Explore() {
 
             {/* Card Stack Row with Flanking Left & Right Arrows on Desktop */}
             <div className="relative flex items-center justify-center gap-5 lg:gap-8 w-full">
-              {/* DESKTOP LEFT BUTTON: Dismiss / Move to Next Card */}
+              {/* DESKTOP LEFT BUTTON: Bring Back Previous Card */}
               <button
                 type="button"
                 onClick={() => {
-                  setCurrentIndex((prev) => Math.min(filteredOpportunities.length - 1, prev + 1));
-                  if (showGestureGuide) {
-                    if (guideStep === 'swipe-both') setGuideStep('swipe-right-only');
-                    else if (guideStep === 'swipe-left-only') handleStep1ButtonClick();
-                  }
+                  clickStackRef.current?.goPrev();
                 }}
-                disabled={currentIndex >= filteredOpportunities.length - 1}
-                title="Dismiss / Next Card"
-                aria-label="Dismiss card and move to next"
+                disabled={currentIndex <= 0}
+                title="Bring Back Previous Card"
+                aria-label="Bring back previous card"
                 className={`hidden lg:flex h-12 w-12 shrink-0 items-center justify-center rounded-full pm-glass border border-white/90 dark:border-white/10 shadow-md transition-all cursor-pointer ${
-                  currentIndex >= filteredOpportunities.length - 1
+                  currentIndex <= 0
                     ? 'opacity-35 cursor-not-allowed text-slate-400'
-                    : 'text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/90 dark:hover:bg-rose-950/50 hover:scale-105 active:scale-95'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-blue-50/90 dark:hover:bg-blue-950/50 hover:scale-105 active:scale-95'
                 }`}
               >
                 <ChevronLeft size={22} />
@@ -956,18 +952,23 @@ export function Explore() {
               </div>
 
               {/* DESKTOP RIGHT BUTTON: Rewind / Bring Back Previous Card */}
+              {/* DESKTOP RIGHT BUTTON: Dismiss / Move to Next Card */}
               <button
                 type="button"
                 onClick={() => {
-                  clickStackRef.current?.goPrev();
+                  setCurrentIndex((prev) => Math.min(filteredOpportunities.length - 1, prev + 1));
+                  if (showGestureGuide) {
+                    if (guideStep === 'swipe-both') setGuideStep('swipe-right-only');
+                    else if (guideStep === 'swipe-left-only') handleStep1ButtonClick();
+                  }
                 }}
-                disabled={currentIndex <= 0}
-                title="Bring Back Previous Card"
-                aria-label="Bring back previous card"
+                disabled={currentIndex >= filteredOpportunities.length - 1}
+                title="Dismiss / Next Card"
+                aria-label="Dismiss card and move to next"
                 className={`hidden lg:flex h-12 w-12 shrink-0 items-center justify-center rounded-full pm-glass border border-white/90 dark:border-white/10 shadow-md transition-all cursor-pointer ${
-                  currentIndex <= 0
+                  currentIndex >= filteredOpportunities.length - 1
                     ? 'opacity-35 cursor-not-allowed text-slate-400'
-                    : 'text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-blue-50/90 dark:hover:bg-blue-950/50 hover:scale-105 active:scale-95'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/90 dark:hover:bg-rose-950/50 hover:scale-105 active:scale-95'
                 }`}
               >
                 <ChevronRight size={22} />
