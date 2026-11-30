@@ -134,11 +134,11 @@ export const OtpInput: React.FC<OtpInputProps> = ({
           onFocus={(e) => e.target.select()}
           disabled={disabled}
           aria-label={`Digit ${idx + 1}`}
-          className={`h-12 w-10 sm:h-14 sm:w-12 text-center text-lg sm:text-2xl font-bold font-mono rounded-xl bg-[#0B1628]/80 text-white border transition-all outline-none select-all ${
+          className={`h-12 w-10 sm:h-14 sm:w-12 text-center text-lg sm:text-2xl font-bold font-mono rounded-xl bg-white dark:bg-slate-900/80 text-slate-900 dark:text-white border transition-all outline-none select-all shadow-xs ${
             hasError
-              ? 'border-rose-500/80 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/30'
-              : 'border-slate-700/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30'
-          } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-slate-600'}`}
+              ? 'border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+              : 'border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-sky-400/20'
+          } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-slate-300 dark:hover:border-slate-700'}`}
         />
       ))}
     </div>

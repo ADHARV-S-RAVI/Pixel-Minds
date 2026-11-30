@@ -1,5 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
 import gsap from 'gsap';
+
+export interface ClickStackHandle {
+  goPrev: () => void;
+  goNext: () => void;
+}
 
 export interface ClickStackProps {
   items: React.ReactNode[];
@@ -25,7 +30,7 @@ export interface ClickStackProps {
   enableSwipeRight?: boolean;
 }
 
-export const ClickStack: React.FC<ClickStackProps> = ({
+export const ClickStack = forwardRef<ClickStackHandle, ClickStackProps>(({
   items,
   cardWidth = 380,
   cardHeight = 560,
@@ -47,7 +52,7 @@ export const ClickStack: React.FC<ClickStackProps> = ({
   onCardClick,
   onDesktopCardClick,
   enableSwipeRight = true,
-}) => {
+}, ref) => {
   const [internalIndex, setInternalIndex] = useState(0);
   const isControlled = typeof controlledIndex === 'number';
   const activeIndex = isControlled ? controlledIndex : internalIndex;
@@ -152,6 +157,8 @@ export const ClickStack: React.FC<ClickStackProps> = ({
       }
     });
   }, [activeIndex, items.length, duration, ease, updateIndex, resetDragState]);
+
+  useImperativeHandle(ref, () => ({ goPrev, goNext }), [goPrev, goNext]);
 
   useEffect(() => {
     resetDragState();
@@ -488,6 +495,6 @@ export const ClickStack: React.FC<ClickStackProps> = ({
       })}
     </div>
   );
-};
+});
 
 export default ClickStack;

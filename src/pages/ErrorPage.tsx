@@ -59,7 +59,9 @@ export function ErrorPage() {
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => {
+              window.location.href = window.location.href;
+            }}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0e1b33] dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-700 shadow-xs transition active:scale-95 cursor-pointer"
           >
             <RotateCcw size={14} />

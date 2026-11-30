@@ -1,4 +1,4 @@
-export const CANONICAL_PRODUCTION_ORIGIN = 'https://pixel-minds.tech';
+export const CANONICAL_PRODUCTION_ORIGIN = 'https://pixelminds.tech';
 
 export interface OriginLocationLike {
   origin?: string;
@@ -8,9 +8,9 @@ export interface OriginLocationLike {
 /**
  * Resolves the canonical origin for auth callbacks and links:
  * - Localhost / 127.0.0.1: preserves local dev origin
- * - Official domain (pixel-minds.tech / www.pixel-minds.tech): normalizes to https://pixel-minds.tech
+ * - Official domains (pixelminds.tech / www.pixelminds.tech / pixel-minds.tech / www.pixel-minds.tech): preserves the user's current origin so PKCE session exchange stays strictly same-origin
  * - Vercel preview deployments (*.vercel.app): preserves preview origin so PKCE stays same-origin
- * - Fallback / SSR: returns https://pixel-minds.tech
+ * - Fallback / SSR: returns https://pixelminds.tech
  */
 export function getCanonicalOrigin(
   locationLike?: OriginLocationLike | null,
@@ -19,10 +19,14 @@ export function getCanonicalOrigin(
   const hostname = locationLike?.hostname?.toLowerCase() || '';
   const origin = locationLike?.origin?.replace(/\/+$/, '') || '';
 
-  // 1. Production users visiting via official domains must ALWAYS resolve to CANONICAL_PRODUCTION_ORIGIN,
-  // even if an environment variable (like VITE_SITE_URL) was misconfigured with a Vercel URL.
-  if (hostname === 'pixel-minds.tech' || hostname === 'www.pixel-minds.tech') {
-    return CANONICAL_PRODUCTION_ORIGIN;
+  // 1. If visiting via any official domain, return origin directly so PKCE storage keys match
+  if (
+    hostname === 'pixelminds.tech' ||
+    hostname === 'www.pixelminds.tech' ||
+    hostname === 'pixel-minds.tech' ||
+    hostname === 'www.pixel-minds.tech'
+  ) {
+    return origin || CANONICAL_PRODUCTION_ORIGIN;
   }
 
   // 2. Localhost development always stays local

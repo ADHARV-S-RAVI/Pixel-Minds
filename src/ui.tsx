@@ -250,8 +250,18 @@ export const ReferBtn: FC<{ title: string; path: string; className?: string }> =
 
 export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, variant = 'light' }) => {
   const { saved, toggle, share } = useApp();
+  const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const on = saved.includes(String(o.id));
+
+  const handleDetailClick = (e: React.MouseEvent) => {
+    if (!user) {
+      e.preventDefault();
+      e.stopPropagation();
+      setShowAuthPrompt(true);
+    }
+  };
 
   // Featured Opportunity Card matching original design
   if (variant === 'dark') {
@@ -297,7 +307,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
 
         {/* Title & Organization */}
         <div className="mb-3 relative z-10">
-          <Link to={'/opportunities/' + o.id}>
+          <Link to={'/opportunities/' + o.id} onClick={handleDetailClick}>
             <h3 className="font-extrabold text-lg sm:text-xl text-[#0e1b33] tracking-tight leading-snug line-clamp-2 group-hover:text-blue-600 transition">
               {o.title}
             </h3>
@@ -348,6 +358,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
         <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-slate-200/60 mt-auto relative z-10">
           <Link
             to={'/opportunities/' + o.id}
+            onClick={handleDetailClick}
             className="flex-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md shadow-blue-500/20 px-3 py-2 text-xs font-bold transition active:scale-[0.98]"
           >
             <span>View Details</span>
@@ -370,6 +381,13 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
           targetId={String(o.id)}
           targetTitle={o.title}
           targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
+        />
+        <AuthPromptModal
+          isOpen={showAuthPrompt}
+          onClose={() => setShowAuthPrompt(false)}
+          title="Login to continue browsing"
+          description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
+          actionText="view full opportunity details"
         />
       </div>
     );
@@ -437,7 +455,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
 
         {/* Title & Organization */}
         <div className="mb-2">
-          <Link to={'/opportunities/' + o.id}>
+          <Link to={'/opportunities/' + o.id} onClick={handleDetailClick}>
             <h3 className="font-extrabold text-sm sm:text-base text-[#0e1b33] tracking-tight leading-snug line-clamp-2 group-hover:text-blue-600 transition">
               {o.title}
             </h3>
@@ -486,6 +504,13 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
         targetId={String(o.id)}
         targetTitle={o.title}
         targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
+      />
+      <AuthPromptModal
+        isOpen={showAuthPrompt}
+        onClose={() => setShowAuthPrompt(false)}
+        title="Login to continue browsing"
+        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
+        actionText="view full opportunity details"
       />
     </div>
   );

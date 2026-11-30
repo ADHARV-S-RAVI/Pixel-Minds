@@ -34,6 +34,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     this.setState({ hasError: false, error: null });
+    // Force a cache-busting hard reload to clear stale chunk errors and corrupted DOM state
+    window.location.href = window.location.href;
   };
 
   private handleReturnHome = () => {
