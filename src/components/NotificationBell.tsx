@@ -38,11 +38,13 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
     try {
       const data = await getUserNotifications(user.uid);
 
-      // If user has zero notifications in database, show welcome notification only if not yet read
+      // If user has zero notifications in database, show welcome notification only for newly created accounts
       if (data.length === 0) {
         const welcomeKey = `pm_notif_read_welcome_${user.uid}`;
         const isWelcomeRead = localStorage.getItem(welcomeKey) === 'true';
-        if (isWelcomeRead) {
+        const createdAtMs = user.created_at ? new Date(user.created_at).getTime() : 0;
+        const isBrandNewAccount = createdAtMs > 0 && Date.now() - createdAtMs < 5 * 60 * 1000;
+        if (isWelcomeRead || !isBrandNewAccount) {
           setNotifications([]);
         } else {
           const welcomeNotif: AppNotification = {

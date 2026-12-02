@@ -123,6 +123,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [extra, setExtra] = useState<any[]>([]);
   const [toast, setToast] = useState('');
   const [sh, setSh] = useState<{ title: string; path: string } | null>(null);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [ok, setOk] = useState(false);
 
   // Close share modal on Escape key without triggering any share or copy
@@ -305,6 +306,10 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
         copy,
         say,
         share: (title: string, path: string) => {
+          if (!user) {
+            setShowAuthPrompt(true);
+            return;
+          }
           setSh({ title, path });
           // Note: Do not track share count on modal opening; only track when user actually performs successful copy or share
         }
@@ -314,78 +319,67 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
       {/* Referral Share Modal */}
       {/* Refer & Earn Modal */}
-      {sh && (
+      {sh && user && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-md sm:items-center sm:justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end bg-slate-900/60 backdrop-blur-md sm:items-center sm:justify-center p-0 sm:p-4"
           onClick={() => setSh(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pm-in w-full overflow-hidden rounded-t-3xl bg-[#FAF7F2] shadow-2xl sm:max-w-md sm:rounded-3xl border border-black/10"
+            className="pm-in w-full overflow-hidden rounded-t-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl sm:max-w-md sm:rounded-3xl border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-slate-100"
           >
-            <div className="relative bg-gradient-to-br from-[#0B1628] via-[#11243D] to-[#162B45] p-6 text-white overflow-hidden border-b border-sky-500/20">
-              {/* Celestial glow & orbital arcs */}
-              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-sky-400/15 blur-2xl" />
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-6 -bottom-6 h-36 w-36 text-sky-400/20"
-                viewBox="0 0 100 100"
-                fill="none"
-              >
-                <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" />
-                <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="1" />
-                <path d="M5 50 Q 50 10 95 50" stroke="currentColor" strokeWidth="0.8" />
-              </svg>
+            <div className="relative p-6 border-b border-slate-200/70 dark:border-white/10 overflow-hidden">
+              <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-500/10 blur-2xl" />
 
               <button
                 aria-label="Close"
                 onClick={() => setSh(null)}
-                className="absolute right-3.5 top-3.5 grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer"
+                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 transition cursor-pointer"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                 <PixelMark s={6} />
                 Refer &amp; Earn
               </span>
-              <h3 className="font-['Outfit',sans-serif] mt-1.5 pr-6 text-xl font-bold leading-snug text-white">{sh.title}</h3>
-              <p className="mt-1 text-xs text-white/70">Share this opportunity with your peers and earn Pixels.</p>
+              <h3 className="font-['Outfit',sans-serif] mt-1.5 pr-8 text-xl font-bold leading-snug text-slate-900 dark:text-white">{sh.title}</h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Share this opportunity with your peers and earn Pixels.</p>
 
-              <div className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-4 py-2 text-sky-400 shadow-md backdrop-blur-md border-sky-500/20">
-                <PixelMark s={9} />
-                <span className="text-base font-extrabold text-white">+25 Pixels</span>
-                <span className="text-xs font-medium text-white/60">per friend who joins</span>
-                {ok && <span className="pm-rise absolute -top-1 right-2 text-sm font-extrabold text-sky-400">+25</span>}
+              <div className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500/10 dark:bg-sky-400/10 border border-sky-500/20 dark:border-sky-400/20 px-3.5 py-1.5 text-sky-700 dark:text-sky-300">
+                <PixelMark s={8} />
+                <span className="text-sm font-extrabold">+25 Pixels</span>
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">per friend who joins</span>
+                {ok && <span className="pm-rise absolute -top-2 right-2 text-xs font-extrabold text-sky-500">+25</span>}
               </div>
             </div>
 
             <div className="p-6 space-y-4">
               <div>
-                <p className="text-xs font-bold text-[#8C827A] uppercase tracking-wider">Your unique referral link</p>
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Your unique referral link</p>
                 <div className="mt-2 flex gap-2">
                   <input
                     readOnly
                     value={url}
                     onFocus={(e) => e.target.select()}
-                    className="min-w-0 flex-1 rounded-xl border border-black/10 bg-white/80 px-3.5 py-2 text-xs font-mono text-[#16171D] outline-none focus:border-[#C5A059]"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none focus:border-sky-500"
                   />
                   <button
                     onClick={() => copy(url)}
                     className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition cursor-pointer ${
-                      ok ? 'bg-emerald-600' : 'bg-[#112240] hover:bg-[#1a335e] text-white border border-transparent shadow-md shadow-slate-900/10'
+                      ok ? 'bg-emerald-600' : 'bg-blue-600 hover:bg-blue-700 shadow-sm'
                     }`}
                   >
                     {ok ? <Check size={15} className="pm-pop text-white" /> : <Copy size={15} />}
                     {ok ? 'Copied' : 'Copy'}
                   </button>
                 </div>
-                <p className="mt-2 text-[11px] text-[#7D756C]">
-                  Code <b className="font-bold text-[#16171D]">{code}</b> is embedded into this link. Pixels are credited automatically when peers register.
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  Code <b className="font-mono font-bold text-slate-900 dark:text-white">{code}</b> is embedded into this link. Pixels are credited automatically when peers register.
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-black/6">
-                <p className="text-[11px] font-bold text-[#8C827A] uppercase tracking-wider mb-2.5">Share via social</p>
+              <div className="pt-2 border-t border-slate-200/70 dark:border-white/10">
+                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Share via social</p>
                 <div className="grid grid-cols-4 gap-2 text-center">
                   {ch.map(([n, I, c, h]) => (
                     <a
@@ -425,6 +419,47 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
         <div className="pm-pop fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-[#0B1628]/95 backdrop-blur-xl px-5 py-2.5 text-xs font-semibold text-white shadow-2xl md:bottom-6 border border-sky-500/25 flex items-center gap-2">
           <PixelMark s={6} />
           <span>{toast}</span>
+        </div>
+      )}
+      {showAuthPrompt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowAuthPrompt(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 p-6 sm:p-8 shadow-2xl text-center"
+          >
+            <button
+              type="button"
+              onClick={() => setShowAuthPrompt(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-700 dark:text-slate-300 bg-slate-100/80 dark:bg-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/20 transition cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/10 dark:bg-sky-400/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 dark:border-sky-400/20">
+              <PixelMark s={8} />
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mb-2">Login to Access Referrals</h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+              Sign in or create a free Pixel Minds account to get your unique referral link and earn +25 Pixels.
+            </p>
+            <div className="flex flex-col gap-2.5">
+              <a
+                href="/login"
+                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20 transition active:scale-[0.98]"
+              >
+                Sign In
+              </a>
+              <a
+                href="/signup"
+                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 transition active:scale-[0.98]"
+              >
+                Create Free Account
+              </a>
+            </div>
+          </div>
         </div>
       )}
     </Ctx.Provider>
