@@ -119,12 +119,12 @@ export const uploadImage = async (
   folder = 'banners',
   userId?: string
 ): Promise<string> => {
-  // For banner bucket, reject GIFs at the frontend to match bucket MIME policy
-  const isBannerBucket = bucket === 'opportunity-banners';
+  // For banner buckets, reject GIFs at the frontend to match bucket MIME policy
+  const isBannerBucket = bucket === 'opportunity-banners' || bucket === 'profile-banners';
   const allowedTypes = isBannerBucket ? ALLOWED_BANNER_TYPES : ALLOWED_IMAGE_TYPES;
 
   if (isBannerBucket && file.type?.toLowerCase() === 'image/gif') {
-    const err = 'GIF images are not allowed for opportunity banners. Please use JPEG, PNG, or WebP.';
+    const err = 'GIF images are not allowed for banners. Please use JPEG, PNG, or WebP.';
     logFailedUpload(userId, file?.name || 'unknown', err);
     throw new Error(err);
   }
@@ -181,11 +181,7 @@ export const uploadImage = async (
 
   const filePath = `${resolvedFolder}/${Date.now()}_${uniqueId}_${cleanName}`;
 
-  // For banner bucket, only try the canonical bucket (no silent fallback to 'opportunities'
-  // since that bucket may have different ownership policies).
-  const candidateBuckets = isBannerBucket
-    ? ['opportunity-banners']
-    : [bucket];
+  const candidateBuckets = [bucket];
 
   let lastError: any = null;
 
@@ -316,6 +312,26 @@ export const uploadAvatar = async (
     throw new Error('Authentication required to upload avatar.');
   }
   return uploadImage(file, 'avatars', effectiveUserId, effectiveUserId);
+};
+
+/**
+ * Upload a profile banner image with user folder isolation.
+ * Path: banners/<userId>/<timestamp>_<id>_<filename>
+ * Matches profile-banners RLS: foldername[1]='banners' AND foldername[2]=auth.uid()
+ */
+export const uploadProfileBanner = async (
+  file: File,
+  userId?: string
+): Promise<string> => {
+  let effectiveUserId = userId;
+  if (!effectiveUserId) {
+    const { data: authData } = await supabase.auth.getUser();
+    effectiveUserId = authData?.user?.id;
+  }
+  if (!effectiveUserId) {
+    throw new Error('Authentication required to upload profile banner.');
+  }
+  return uploadImage(file, 'profile-banners', 'banners', effectiveUserId);
 };
 
 /**

@@ -1,0 +1,18 @@
+# Pixel Minds
+
+> Pixel Minds is a community and discovery platform for students, engineers, and builders to find verified hackathons, internships, fellowships, and tech opportunities.
+
+## Public Pages
+- [Home](https://pixel-minds.tech/): Main landing page and overview of Pixel Minds.
+- [Explore](https://pixel-minds.tech/explore): Browse curated opportunity categories.
+- [Opportunities](https://pixel-minds.tech/opportunities): Search and filter verified hackathons, internships, and competitions.
+- [Community Feed](https://pixel-minds.tech/feed): Community posts, updates, and teammate discovery.
+- [Leaderboard](https://pixel-minds.tech/leaderboard): Top contributors and Pixel rankings.
+- [FAQ](https://pixel-minds.tech/faq): Frequently asked questions about Pixel Minds and Pixels.
+- [Support](https://pixel-minds.tech/support): Help and support resources.
+- [Privacy Policy](https://pixel-minds.tech/privacy-policy): Privacy policy and data handling.
+- [Terms of Service](https://pixel-minds.tech/terms): Terms governing platform use.
+
+## Crawl & Indexing
+- Sitemap: https://pixel-minds.tech/sitemap.xml
+- Robots: https://pixel-minds.tech/robots.txt

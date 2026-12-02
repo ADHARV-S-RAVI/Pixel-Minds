@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { recordAuditLog } from './admin';
+import { recordAuditLog, toggleUserSuspension } from './admin';
 import { deleteOpportunityAdmin } from './opportunities';
 import { deleteCommunityPost } from './community';
 
@@ -8,7 +8,7 @@ export interface ReportItem {
   reporterId: string;
   reporterName?: string;
   reporterEmail?: string;
-  targetType: 'opportunity' | 'post';
+  targetType: 'opportunity' | 'post' | 'user';
   targetId: string;
   targetTitle: string;
   targetContent?: string;
@@ -51,7 +51,7 @@ export const createReport = async (payload: {
   reporterId: string;
   reporterName?: string;
   reporterEmail?: string;
-  targetType: 'opportunity' | 'post';
+  targetType: 'opportunity' | 'post' | 'user';
   targetId: string;
   targetTitle: string;
   targetContent?: string;
@@ -116,7 +116,7 @@ export const createReport = async (payload: {
     reporterId: data.reporter_id,
     reporterName: payload.reporterName || 'Community Member',
     reporterEmail: payload.reporterEmail || '',
-    targetType: data.target_type as 'opportunity' | 'post',
+    targetType: data.target_type as 'opportunity' | 'post' | 'user',
     targetId: data.target_id,
     targetTitle: payload.targetTitle,
     targetContent: payload.targetContent || '',
@@ -291,11 +291,11 @@ export const dismissReport = async (
 };
 
 /**
- * Admin: Permanently delete the reported item (opportunity or post) and mark report as resolved.
+ * Admin: Enforce moderation on a reported item (delete opportunity/post or suspend user) and mark report as resolved.
  */
 export const deleteReportedItem = async (
   reportId: string,
-  targetType: 'opportunity' | 'post',
+  targetType: 'opportunity' | 'post' | 'user',
   targetId: string,
   adminUser?: { uid: string; email: string }
 ): Promise<void> => {
@@ -303,17 +303,29 @@ export const deleteReportedItem = async (
     await deleteOpportunityAdmin(targetId);
   } else if (targetType === 'post') {
     await deleteCommunityPost(targetId);
+  } else if (targetType === 'user') {
+    await toggleUserSuspension(
+      adminUser || { uid: '', email: '' },
+      targetId,
+      'suspended',
+      'Suspended via report moderation'
+    );
   }
 
-  await resolveReport(reportId, `Permanently deleted reported ${targetType}`, adminUser);
+  const resolutionMsg =
+    targetType === 'user'
+      ? 'Suspended reported user account'
+      : `Permanently deleted reported ${targetType}`;
+
+  await resolveReport(reportId, resolutionMsg, adminUser);
 
   if (adminUser) {
     try {
       await recordAuditLog({
         adminId: adminUser.uid,
         adminEmail: adminUser.email,
-        action: `Deleted reported ${targetType}`,
-        targetType: targetType === 'opportunity' ? 'opportunity' : 'post',
+        action: targetType === 'user' ? 'Suspended reported user' : `Deleted reported ${targetType}`,
+        targetType: targetType === 'opportunity' ? 'opportunity' : targetType === 'post' ? 'post' : 'user',
         targetId,
         reason: `Enforced moderation from report ${reportId}`
       });

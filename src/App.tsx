@@ -1,4 +1,4 @@
-import { useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Layout } from './ui';
 import { Landing, Opportunities, OppDetail, Feed, Profile, Leaderboard, Admin, FAQ, Support } from './pages';
@@ -9,7 +9,9 @@ import { Analytics } from '@vercel/analytics/react';
 import { ReferralOnboardingModal } from './components/ReferralOnboardingModal';
 import { PixelClickEffect } from './components/PixelClickEffect';
 import { useAuth } from './contexts/AuthContext';
+import { reactivateOwnAccount } from './services/users';
 import { safeRedirectUrl } from './utils/text';
+import { RouteSeoSync } from './components/SeoManager';
 
 // Route Code-Splitting for secondary & heavy pages (GSAP, Auth Forms, Settings, Admin Login)
 const Explore = lazy(() => import('./pages/Explore').then(m => ({ default: m.Explore })));
@@ -36,31 +38,96 @@ function RouteFallback() {
 }
 
 export default function App() {
-  const { user } = useAuth();
+  const { user, userProfile, loading: authLoading, refreshProfile, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [reactivating, setReactivating] = useState(false);
+  const [reactivateError, setReactivateError] = useState('');
 
   useEffect(() => {
-    if (user) {
-      // If a new Google signup is in progress, do not auto-redirect away from signup step 2
-      const isGoogleSignupPending =
-        sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
-        localStorage.getItem('pm_google_signup_pending') === 'true';
-      if (isGoogleSignupPending) return;
+    if (authLoading || !user) return;
 
-      const pendingRedirect = sessionStorage.getItem('pm_auth_redirect') || localStorage.getItem('pm_auth_redirect');
-      if (pendingRedirect) {
-        sessionStorage.removeItem('pm_auth_redirect');
-        localStorage.removeItem('pm_auth_redirect');
-        // Validate redirect target to prevent open redirect vulnerabilities
-        const safeTarget = safeRedirectUrl(pendingRedirect, '/');
-        navigate(safeTarget, { replace: true });
+    const isGoogleSignupPending =
+      sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
+      localStorage.getItem('pm_google_signup_pending') === 'true';
+
+    // Prefer persisted DB onboarding state once profile is loaded
+    const needsOnboarding = userProfile
+      ? !userProfile.onboardingCompleted
+      : isGoogleSignupPending;
+
+    if (needsOnboarding) {
+      if (location.pathname !== '/signup') {
+        navigate('/signup', { replace: true });
       }
+      return;
     }
-  }, [user, navigate]);
+
+    if (isGoogleSignupPending) {
+      sessionStorage.removeItem('pm_google_signup_pending');
+      localStorage.removeItem('pm_google_signup_pending');
+    }
+
+    const pendingRedirect = sessionStorage.getItem('pm_auth_redirect') || localStorage.getItem('pm_auth_redirect');
+    if (pendingRedirect) {
+      sessionStorage.removeItem('pm_auth_redirect');
+      localStorage.removeItem('pm_auth_redirect');
+      // Validate redirect target to prevent open redirect vulnerabilities
+      const safeTarget = safeRedirectUrl(pendingRedirect, '/');
+      navigate(safeTarget, { replace: true });
+    }
+  }, [user, userProfile, authLoading, location.pathname, navigate]);
+
+  if (user && userProfile?.isDeactivated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
+        <div className="max-w-md w-full rounded-3xl bg-white border border-slate-200 p-7 shadow-lg text-center space-y-4">
+          <h1 className="text-xl font-bold text-[#16171D]">Account Deactivated</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Your Pixel Minds account is currently deactivated. Your profile is hidden from the community and normal account actions are paused, while your data and Pixels remain preserved.
+          </p>
+          {reactivateError && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+              {reactivateError}
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2 justify-center">
+            <button
+              type="button"
+              disabled={reactivating}
+              onClick={async () => {
+                setReactivating(true);
+                setReactivateError('');
+                try {
+                  await reactivateOwnAccount();
+                  await refreshProfile();
+                } catch (err: any) {
+                  setReactivateError(err?.message || 'Unable to reactivate account.');
+                } finally {
+                  setReactivating(false);
+                }
+              }}
+              className="rounded-full bg-[#16171D] hover:bg-black text-[#DFB76C] px-5 py-2.5 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              {reactivating ? 'Reactivating...' : 'Reactivate Account'}
+            </button>
+            <button
+              type="button"
+              disabled={reactivating}
+              onClick={() => logout('local')}
+              className="rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-5 py-2.5 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ErrorBoundary resetKey={location.pathname}>
+      <RouteSeoSync />
       <Analytics />
       <ReferralOnboardingModal />
       <PixelClickEffect />
