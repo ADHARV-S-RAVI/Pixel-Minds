@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Pagination } from './components/Pagination';
@@ -43,14 +43,18 @@ import {
   Code2,
   ArrowRight,
   Share2,
-  Flag
+  Flag,
+  Globe
 } from '@/components/Icons';
 import { SubmissionDetailModal } from './components/SubmissionDetailModal';
 import { ReportModal } from './components/ReportModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { FAQSection } from './components/FAQSection';
 import { getCategoryMeta } from './utils/meta';
-import { renderWithHashtags } from './utils/text';
+import { renderWithHashtags, safeUrl } from './utils/text';
+import { containsProfanity } from './utils/moderation';
+import { applySeoMetadata } from './components/SeoManager';
+import { buildOpportunitySeo } from './seo/seoConfig';
 import { IconBadge, IconClock } from './components/FeedIcons';
 import { useApp } from './store';
 import {
@@ -93,7 +97,7 @@ import {
   submitOpportunityAdmin,
   deleteOpportunityAdmin
 } from './services/opportunities';
-import { uploadOpportunityImage, deleteStorageFile, validateOpportunityImageFile, parseOpportunityImages } from './services/storage';
+import { uploadOpportunityImage, uploadProfileBanner, deleteStorageFile, validateOpportunityImageFile, parseOpportunityImages, ALLOWED_BANNER_TYPES } from './services/storage';
 import {
   formatTimestampToDateInput,
   parseDateInputToTimestamp,
@@ -358,7 +362,6 @@ export function Landing() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-black text-[#0e1b33] tracking-tight">Trending Opportunities</h2>
-                <span className="text-[#2563eb] font-bold">Ã¢â€ â€”</span>
               </div>
               <Link to="/opportunities" className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-blue-600 transition pm-glass-control px-3 py-1.5 rounded-full shadow-2xs">
                 <span>View all</span>
@@ -404,8 +407,8 @@ export function Landing() {
           {/* Recent Activity Section */}
           <div className="space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-black text-[#0e1b33] tracking-tight">Recent Activity</h2>
-              <Link to="/feed" className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-blue-600 transition pm-glass-control px-3 py-1.5 rounded-full shadow-2xs">
+              <h2 className="text-base sm:text-lg font-black text-[#0e1b33] dark:text-white tracking-tight">Recent Activity</h2>
+              <Link to="/feed" className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 transition pm-glass-control px-3 py-1.5 rounded-full shadow-2xs">
                 <span>View all</span>
                 <ArrowRight size={13} />
               </Link>
@@ -416,11 +419,11 @@ export function Landing() {
                 <div className="py-6 text-center text-xs text-slate-400">Loading recent activities...</div>
               ) : recentActivities.length === 0 ? (
                 <div className="py-6 px-4 text-center">
-                  <div className="mx-auto w-10 h-10 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-2">
+                  <div className="mx-auto w-10 h-10 rounded-full bg-blue-50 dark:bg-sky-500/15 border border-blue-100 dark:border-sky-400/30 flex items-center justify-center text-blue-600 dark:text-sky-300 mb-2">
                     <Layers size={16} />
                   </div>
-                  <p className="text-xs font-semibold text-slate-700">No recent activity yet</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 max-w-[200px] mx-auto">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">No recent activity yet</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-[200px] mx-auto">
                     Platform activities will appear as members join and share opportunities.
                   </p>
                 </div>
@@ -435,30 +438,30 @@ export function Landing() {
                       <div
                         className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold shadow-2xs ${
                           isOpp
-                            ? 'bg-amber-100/90 text-amber-700 border border-amber-200'
+                            ? 'bg-amber-100/90 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30'
                             : isPost
-                            ? 'bg-indigo-100/90 text-indigo-700 border border-indigo-200'
+                            ? 'bg-indigo-100/90 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-400/30'
                             : isMember
-                            ? 'bg-blue-100/90 text-blue-700 border border-blue-200'
-                            : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-indigo-500/15 dark:text-indigo-200 dark:border-indigo-400/30'
+                            ? 'bg-blue-100/90 text-blue-700 border border-blue-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-white/10 dark:text-slate-200 dark:border-white/15'
                         }`}
                       >
                         {isOpp ? (
-                          <Trophy size={15} className="text-amber-600" />
+                          <Trophy size={15} className="text-amber-600 dark:text-amber-300" />
                         ) : isPost ? (
-                          <MessageSquare size={15} className="text-indigo-600" />
+                          <MessageSquare size={15} className="text-indigo-600 dark:text-indigo-300" />
                         ) : isMember ? (
-                          <UserPlus size={15} className="text-blue-600" />
+                          <UserPlus size={15} className="text-blue-600 dark:text-sky-300" />
                         ) : (
-                          <Activity size={15} className="text-sky-600" />
+                          <Activity size={15} className="text-sky-600 dark:text-sky-300" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs text-[#0e1b33] font-bold truncate">
+                        <p className="text-xs text-[#0e1b33] dark:text-white font-bold truncate">
                           {act.title}
                         </p>
                         {act.subtitle && (
-                          <p className="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium truncate mt-0.5">
                             {act.subtitle}
                           </p>
                         )}
@@ -491,10 +494,10 @@ export function Landing() {
               return (
                 <Link key={c} to={'/opportunities?cat=' + encodeURIComponent(c)} className="group">
                   <div className="rounded-2xl pm-glass-card border border-white/90 p-4 shadow-2xs transition-all duration-200 group-hover:-translate-y-1 group-hover:border-blue-400/50 group-hover:shadow-md">
-                    <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 border border-blue-200/60 text-blue-600 shadow-2xs group-hover:bg-[#112240] group-hover:text-white transition">
+                    <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-400/30 text-blue-600 dark:text-sky-300 shadow-2xs group-hover:bg-[#112240] group-hover:text-white transition">
                       <I size={18} />
                     </div>
-                    <p className="text-xs font-bold text-[#0e1b33] group-hover:text-blue-600 transition">{c}</p>
+                    <p className="text-xs font-bold text-[#0e1b33] dark:text-white group-hover:text-blue-600 dark:group-hover:text-sky-400 transition">{c}</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">{count || 12}+ listed</p>
                   </div>
                 </Link>
@@ -528,12 +531,12 @@ export function Landing() {
                         </span>
                       </div>
                       {o.isExpired ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 px-2 py-0.5 rounded-full shrink-0">
                           <span>Closed</span>
                         </span>
                       ) : o.days > 0 && o.days <= 14 ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full shrink-0">
-                          <Clock size={10} className="text-amber-600" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-2 py-0.5 rounded-full shrink-0">
+                          <Clock size={10} className="text-amber-600 dark:text-amber-300" />
                           <span>{o.days === 1 ? '1d left' : `${o.days}d left`}</span>
                         </span>
                       ) : null}
@@ -1098,6 +1101,12 @@ export function OppDetail() {
 
   const o = firestoreOpp || defaultOpp;
 
+  useEffect(() => {
+    if (o) {
+      applySeoMetadata(buildOpportunitySeo(o));
+    }
+  }, [o]);
+
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -1373,13 +1382,13 @@ export function OppDetail() {
             ) : (
               <div className="space-y-3 pt-1">
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Login to access your referral link and earn +25 Pixels when peers register.
+                  Sign up to access your referral link and earn +25 Pixels when peers register.
                 </p>
                 <Link
-                  to="/login"
+                  to="/signup"
                   className="inline-flex items-center justify-center w-full min-h-9 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
                 >
-                  Login to access your referral link
+                  Sign up to access your referral link
                 </Link>
               </div>
             )}
@@ -1838,8 +1847,12 @@ export function Profile() {
   const [userSubs, setUserSubs] = useState<Opp[]>([]);
   const [rawSubmissions, setRawSubmissions] = useState<Opportunity[]>([]);
   const [editing, setEditing] = useState(false);
-  const [bioInput, setBioInput] = useState(userProfile?.bio || 'Tech builder & hackathon enthusiast on Pixel Minds.');
+  const [bioInput, setBioInput] = useState(userProfile?.bio ?? '');
   const [savingBio, setSavingBio] = useState(false);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerError, setBannerError] = useState<string | null>(null);
   const { say } = useApp();
 
   // Always refresh latest profile data upon visiting Profile page
@@ -1889,6 +1902,7 @@ export function Profile() {
   const [otherUserPosts, setOtherUserPosts] = useState<CommunityPost[]>([]);
   const [loadingOtherUser, setLoadingOtherUser] = useState(false);
   const [otherUserNotFound, setOtherUserNotFound] = useState(false);
+  const [showReportUserModal, setShowReportUserModal] = useState(false);
 
   useEffect(() => {
     if (isViewingOtherUser) {
@@ -1930,10 +1944,10 @@ export function Profile() {
 
   // Sync inputs when userProfile loads
   useEffect(() => {
-    if (userProfile) {
-      setBioInput(userProfile.bio || 'Tech builder & hackathon enthusiast on Pixel Minds.');
+    if (userProfile && !editing) {
+      setBioInput(userProfile.bio ?? '');
     }
-  }, [userProfile]);
+  }, [userProfile, editing]);
 
   const userName = userProfile?.displayName || user?.displayName || 'Pixel Member';
   const userPixels = userProfile?.pixels ?? 0;
@@ -2024,14 +2038,82 @@ export function Profile() {
     if (!user?.uid) return;
     setSavingBio(true);
     try {
-      await updateUserProfile(user.uid, { bio: bioInput });
+      const trimmedBio = bioInput.trim();
+      await updateUserProfile(user.uid, { bio: trimmedBio });
       if (refreshProfile) await refreshProfile();
+      setBioInput(trimmedBio);
       say('Profile bio updated');
       setEditing(false);
-    } catch {
-      say('Failed to update profile');
+    } catch (err: any) {
+      say(err?.message || 'Failed to update profile');
     } finally {
       setSavingBio(false);
+    }
+  };
+
+  const handleBannerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user?.uid) return;
+
+    const validation = validateOpportunityImageFile(file, ALLOWED_BANNER_TYPES);
+    if (!validation.valid) {
+      const msg = validation.error || 'Invalid banner image.';
+      setBannerError(msg);
+      say(msg);
+      if (bannerInputRef.current) bannerInputRef.current.value = '';
+      return;
+    }
+
+    if (containsProfanity(file.name)) {
+      const msg = 'Image filename contains inappropriate language. Please rename the file and try again.';
+      setBannerError(msg);
+      say(msg);
+      if (bannerInputRef.current) bannerInputRef.current.value = '';
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setBannerPreview(previewUrl);
+    setUploadingBanner(true);
+    setBannerError(null);
+
+    const previousBannerUrl = userProfile?.bannerUrl || '';
+    try {
+      const uploadedUrl = await uploadProfileBanner(file, user.uid);
+      await updateUserProfile(user.uid, { bannerUrl: uploadedUrl });
+      if (previousBannerUrl && previousBannerUrl !== uploadedUrl) {
+        deleteStorageFile(previousBannerUrl).catch(() => {});
+      }
+      if (refreshProfile) await refreshProfile();
+      say('Profile banner updated');
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to upload profile banner.';
+      setBannerError(msg);
+      say(msg);
+    } finally {
+      setUploadingBanner(false);
+      setBannerPreview(null);
+      URL.revokeObjectURL(previewUrl);
+      if (bannerInputRef.current) bannerInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveBanner = async () => {
+    if (!user?.uid || !userProfile?.bannerUrl || uploadingBanner) return;
+    const previousBannerUrl = userProfile.bannerUrl;
+    setUploadingBanner(true);
+    setBannerError(null);
+    try {
+      await updateUserProfile(user.uid, { bannerUrl: '' });
+      deleteStorageFile(previousBannerUrl).catch(() => {});
+      if (refreshProfile) await refreshProfile();
+      say('Profile banner removed');
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to remove profile banner.';
+      setBannerError(msg);
+      say(msg);
+    } finally {
+      setUploadingBanner(false);
     }
   };
 
@@ -2063,8 +2145,11 @@ export function Profile() {
 
     const profileName = otherUser?.displayName || targetName || 'Community Member';
     const profileRole = otherUser?.role === 'admin' ? 'Community Admin' : 'Pixel Member';
-    const profileBio = otherUser?.bio || 'Active hackathon participant and builder in the Pixel Minds community.';
-    const profilePixels = otherUser?.pixels || 1200;
+    const profileBio = otherUser?.bio || '';
+    const profilePixels = otherUser?.pixels ?? 0;
+    const publicLinks = (otherUser?.profileLinks || [])
+      .map((l) => ({ label: l.label?.trim(), href: safeUrl(l.url) }))
+      .filter((l): l is { label: string; href: string } => Boolean(l.label && l.href));
 
     return (
       <W className="max-w-4xl py-8 space-y-6">
@@ -2072,32 +2157,45 @@ export function Profile() {
         <div className="flex items-center justify-between">
           <Link
             to="/feed"
-            className="inline-flex items-center gap-2 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] px-4 py-2 text-xs font-bold text-[#16171D] transition"
+            className="inline-flex items-center gap-2 rounded-xl bg-black/[0.04] dark:bg-white/10 hover:bg-black/[0.08] dark:hover:bg-white/15 px-4 py-2 text-xs font-bold text-[#16171D] dark:text-white transition"
           >
             <ArrowLeft size={14} />
             <span>Back to Community Feed</span>
           </Link>
-          <span className="text-xs text-[#7D756C] font-semibold">Community Member Profile</span>
+          <span className="text-xs text-[#7D756C] dark:text-slate-400 font-semibold">Community Member Profile</span>
         </div>
 
         {/* Public Profile Card */}
-        <Card className="overflow-hidden pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+        <Card className="overflow-hidden pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-white/90 dark:border-slate-800 shadow-sm text-[#0e1b33] dark:text-slate-100">
           <div className="h-36 bg-gradient-to-r from-[#0B1628] via-[#11243D] to-[#162B45] relative overflow-hidden">
-            <div className="absolute inset-0 bg-blue-500/10" />
-            <svg
-              aria-hidden="true"
-              className="absolute -right-8 -top-8 h-48 w-48 text-sky-400/20"
-              viewBox="0 0 100 100"
-              fill="none"
-            >
-              <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" />
-              <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="1" />
-              <path d="M5 50 Q 50 10 95 50" stroke="currentColor" strokeWidth="0.8" />
-            </svg>
+            {otherUser?.bannerUrl ? (
+              <>
+                <img
+                  src={otherUser.bannerUrl}
+                  alt={`${profileName} banner`}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+              </>
+            ) : (
+              <>
+                <div className="absolute inset-0 bg-blue-500/10" />
+                <svg
+                  aria-hidden="true"
+                  className="absolute -right-8 -top-8 h-48 w-48 text-sky-400/20"
+                  viewBox="0 0 100 100"
+                  fill="none"
+                >
+                  <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" />
+                  <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="1" />
+                  <path d="M5 50 Q 50 10 95 50" stroke="currentColor" strokeWidth="0.8" />
+                </svg>
+              </>
+            )}
           </div>
 
           <div className="relative z-10 px-6 pb-6">
-            <div className="-mt-14 w-fit rounded-full ring-4 ring-white shadow-xl">
+            <div className="-mt-14 w-fit rounded-full ring-4 ring-white dark:ring-slate-900 shadow-xl">
               <Avatar
                 name={profileName}
                 photoURL={otherUser?.photoURL || undefined}
@@ -2108,58 +2206,93 @@ export function Profile() {
             <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="font-['Outfit',sans-serif] text-2xl font-extrabold text-[#16171D] sm:text-3xl">
+                  <h1 className="font-['Outfit',sans-serif] text-2xl font-extrabold text-[#16171D] dark:text-white sm:text-3xl">
                     {profileName}
                   </h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#16171D] text-[#DFB76C] text-xs font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#16171D] dark:bg-slate-800 text-[#DFB76C] text-xs font-bold border border-[#C5A059]/30">
                     {profileRole}
                   </span>
                 </div>
                 {otherUser?.username && (
-                  <p className="text-xs font-bold text-sky-600 mt-1">@{otherUser.username}</p>
+                  <p className="text-xs font-bold text-sky-600 dark:text-sky-400 mt-1">@{otherUser.username}</p>
                 )}
-                <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-[#5D574F]">
-                  {profileBio}
-                </p>
+                {profileBio ? (
+                  <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-[#5D574F] dark:text-slate-300">
+                    {profileBio}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 max-w-xl text-xs italic text-[#8C827A] dark:text-slate-400">
+                    No bio added yet.
+                  </p>
+                )}
 
                 {(otherUser?.college || otherUser?.course || otherUser?.branch) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#4A453F]">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#4A453F] dark:text-slate-300">
                     {otherUser.college && (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] text-[#2D2A26] font-medium border border-black/6">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#2D2A26] dark:text-slate-200 font-medium border border-black/6 dark:border-white/10">
                         <Building2 size={12} className="text-[#C5A059]" />
                         {otherUser.college}
                       </span>
                     )}
                     {(otherUser.course || otherUser.branch) && (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] text-[#2D2A26] font-medium border border-black/6">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#2D2A26] dark:text-slate-200 font-medium border border-black/6 dark:border-white/10">
                         <GraduationCap size={12} className="text-[#C5A059]" />
                         {[otherUser.course, otherUser.branch].filter(Boolean).join(' - ')}
                       </span>
                     )}
                   </div>
                 )}
+
+                {publicLinks.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {publicLinks.map((link, idx) => (
+                      <a
+                        key={`${link.href}-${idx}`}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
+                      >
+                        <Globe size={12} />
+                        <span>{link.label}</span>
+                        <ExternalLink size={11} />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/[0.04] text-[#16171D] text-xs font-bold border border-black/6">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#16171D] dark:text-white text-xs font-bold border border-black/6 dark:border-white/10">
                   <Award size={12} className="text-[#C5A059]" />
                   {rankOf(profilePixels)}
                 </span>
+                {otherUser?.id && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReportUserModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50/90 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold border border-rose-200/70 dark:border-rose-800/60 transition cursor-pointer"
+                    title="Report user"
+                  >
+                    <Flag size={12} />
+                    <span>Report</span>
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl bg-white/70 p-3.5 border border-black/6 shadow-xs">
-                <p className="text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">Pixel Balance</p>
+              <div className="rounded-2xl bg-white/70 dark:bg-slate-800/70 p-3.5 border border-black/6 dark:border-white/10 shadow-xs">
+                <p className="text-[10px] font-bold text-[#8C827A] dark:text-slate-400 uppercase tracking-wider">Pixel Balance</p>
                 <p className="font-['Outfit',sans-serif] font-extrabold text-[#C5A059] text-lg mt-0.5">{profilePixels} Pixels</p>
               </div>
-              <div className="rounded-2xl bg-white/70 p-3.5 border border-black/6 shadow-xs">
-                <p className="text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">Posts Shared</p>
-                <p className="font-['Outfit',sans-serif] font-extrabold text-[#16171D] text-lg mt-0.5">{otherUserPosts.length}</p>
+              <div className="rounded-2xl bg-white/70 dark:bg-slate-800/70 p-3.5 border border-black/6 dark:border-white/10 shadow-xs">
+                <p className="text-[10px] font-bold text-[#8C827A] dark:text-slate-400 uppercase tracking-wider">Posts Shared</p>
+                <p className="font-['Outfit',sans-serif] font-extrabold text-[#16171D] dark:text-white text-lg mt-0.5">{otherUserPosts.length}</p>
               </div>
-              <div className="rounded-2xl bg-white/70 p-3.5 border border-black/6 shadow-xs">
-                <p className="text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">Community Standing</p>
-                <p className="font-['Outfit',sans-serif] font-extrabold text-[#16171D] text-lg mt-0.5">Verified Builder</p>
+              <div className="rounded-2xl bg-white/70 dark:bg-slate-800/70 p-3.5 border border-black/6 dark:border-white/10 shadow-xs">
+                <p className="text-[10px] font-bold text-[#8C827A] dark:text-slate-400 uppercase tracking-wider">Community Standing</p>
+                <p className="font-['Outfit',sans-serif] font-extrabold text-[#16171D] dark:text-white text-lg mt-0.5">Verified Builder</p>
               </div>
             </div>
           </div>
@@ -2167,17 +2300,17 @@ export function Profile() {
 
         {/* User's Posts Section */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-black/8">
-            <h2 className="font-['Outfit',sans-serif] text-lg font-bold text-[#16171D] flex items-center gap-2">
+          <div className="flex items-center justify-between pb-2 border-b border-black/8 dark:border-white/10">
+            <h2 className="font-['Outfit',sans-serif] text-lg font-bold text-[#16171D] dark:text-white flex items-center gap-2">
               <span>Posts by {profileName}</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[#5D574F] font-semibold">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/10 text-[#5D574F] dark:text-slate-300 font-semibold">
                 {otherUserPosts.length}
               </span>
             </h2>
           </div>
 
           {loadingOtherUser ? (
-            <Card className="text-center py-12 text-[#8C827A] text-xs pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+            <Card className="text-center py-12 text-[#8C827A] dark:text-slate-400 text-xs pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-white/90 dark:border-slate-800 shadow-sm">
               Loading posts...
             </Card>
           ) : otherUserPosts.length > 0 ? (
@@ -2189,12 +2322,22 @@ export function Profile() {
               />
             ))
           ) : (
-            <Card className="text-center py-12 text-[#8C827A] text-xs pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
-              <p className="font-semibold text-sm text-[#16171D] mb-1">No posts shared yet</p>
+            <Card className="text-center py-12 text-[#8C827A] dark:text-slate-400 text-xs pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-white/90 dark:border-slate-800 shadow-sm">
+              <p className="font-semibold text-sm text-[#16171D] dark:text-white mb-1">No posts shared yet</p>
               <p>This user hasn't published any updates or hackathons to the community feed yet.</p>
             </Card>
           )}
         </div>
+        {otherUser?.id && (
+          <ReportModal
+            isOpen={showReportUserModal}
+            onClose={() => setShowReportUserModal(false)}
+            targetType="user"
+            targetId={otherUser.id}
+            targetTitle={otherUser.username ? `@${otherUser.username}` : profileName}
+            targetContent={profileBio || undefined}
+          />
+        )}
       </W>
     );
   }
@@ -2216,24 +2359,78 @@ export function Profile() {
     );
   }
 
+  const activeBannerUrl = bannerPreview || userProfile?.bannerUrl || '';
+  const ownerLinks = (userProfile?.profileLinks || [])
+    .map((l) => ({ label: l.label?.trim(), href: safeUrl(l.url) }))
+    .filter((l): l is { label: string; href: string } => Boolean(l.label && l.href));
+
   return (
     <W className="max-w-4xl py-8 space-y-7">
-      <Card className="overflow-hidden pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+      <Card className="overflow-hidden pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-white/90 dark:border-slate-800 shadow-sm text-[#0e1b33] dark:text-slate-100">
         <div className="h-36 bg-gradient-to-r from-[#0B1628] via-[#11243D] to-[#162B45] relative overflow-hidden">
-          <div className="absolute inset-0 bg-blue-500/10" />
-          <svg
-            aria-hidden="true"
-            className="absolute -right-8 -top-8 h-48 w-48 text-sky-400/20"
-            viewBox="0 0 100 100"
-            fill="none"
-          >
-            <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" />
-            <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="1" />
-            <path d="M5 50 Q 50 10 95 50" stroke="currentColor" strokeWidth="0.8" />
-          </svg>
+          {activeBannerUrl ? (
+            <>
+              <img
+                src={activeBannerUrl}
+                alt="Profile banner"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
+            </>
+          ) : (
+            <>
+              <div className="absolute inset-0 bg-blue-500/10" />
+              <svg
+                aria-hidden="true"
+                className="absolute -right-8 -top-8 h-48 w-48 text-sky-400/20"
+                viewBox="0 0 100 100"
+                fill="none"
+              >
+                <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" />
+                <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="1" />
+                <path d="M5 50 Q 50 10 95 50" stroke="currentColor" strokeWidth="0.8" />
+              </svg>
+            </>
+          )}
+
+          <input
+            ref={bannerInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handleBannerFileChange}
+          />
+
+          <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={uploadingBanner}
+              onClick={() => bannerInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-black/55 hover:bg-black/75 text-white px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md border border-white/20 transition cursor-pointer disabled:opacity-60"
+            >
+              <Upload size={12} />
+              <span>{uploadingBanner ? 'Uploading...' : (userProfile?.bannerUrl ? 'Replace Banner' : 'Upload Banner')}</span>
+            </button>
+            {userProfile?.bannerUrl && !uploadingBanner && (
+              <button
+                type="button"
+                onClick={handleRemoveBanner}
+                aria-label="Remove profile banner"
+                title="Remove banner"
+                className="inline-flex items-center justify-center rounded-full bg-black/55 hover:bg-rose-600/85 text-white p-1.5 backdrop-blur-md border border-white/20 transition cursor-pointer"
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
+          </div>
         </div>
+        {bannerError && (
+          <div className="px-6 pt-2 text-[11px] font-medium text-rose-600">
+            {bannerError}
+          </div>
+        )}
         <div className="relative z-10 px-6 pb-6">
-          <div className="-mt-14 w-fit rounded-full ring-4 ring-white shadow-xl">
+          <div className="-mt-14 w-fit rounded-full ring-4 ring-white dark:ring-slate-900 shadow-xl">
             <Avatar
               name={userName}
               photoURL={userProfile?.photoURL || user?.photoURL || undefined}
@@ -2244,9 +2441,9 @@ export function Profile() {
           <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="font-['Outfit',sans-serif] text-2xl font-extrabold text-[#16171D] sm:text-3xl">{userName}</h1>
+                <h1 className="font-['Outfit',sans-serif] text-2xl font-extrabold text-[#16171D] dark:text-white sm:text-3xl">{userName}</h1>
                 {userProfile?.username && (
-                  <span className="text-xs font-bold text-sky-600 bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 rounded-full border border-sky-200/60">
+                  <span className="text-xs font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 px-2.5 py-0.5 rounded-full border border-sky-200/60 dark:border-sky-800/60">
                     @{userProfile.username}
                   </span>
                 )}
@@ -2256,7 +2453,7 @@ export function Profile() {
                   <input
                     value={bioInput}
                     onChange={(e) => setBioInput(e.target.value)}
-                    className="w-full rounded-xl border border-black/10 bg-white px-3.5 py-2 text-xs text-[#16171D] outline-none focus:border-[#C5A059]"
+                    className="w-full rounded-xl border border-black/10 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs text-[#16171D] dark:text-white outline-none focus:border-[#C5A059]"
                   />
                   <Btn onClick={handleSaveBio} disabled={savingBio} className="!min-h-8 !px-3.5 !py-1 !text-xs !rounded-xl">
                     Save
@@ -2266,31 +2463,49 @@ export function Profile() {
                   </Btn>
                 </div>
               ) : (
-                <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#5D574F]">
-                  {userProfile?.bio || bioInput}
+                <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#5D574F] dark:text-slate-300">
+                  {userProfile?.bio ? userProfile.bio : <span className="italic text-[#8C827A] dark:text-slate-400">No bio added yet.</span>}
                 </p>
               )}
 
               {/* Academic Tags */}
               {(userProfile?.college || userProfile?.course || userProfile?.branch || userProfile?.yearOfStudy) && (
-                <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-[#4A453F]">
+                <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-[#4A453F] dark:text-slate-300">
                   {userProfile.college && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] text-[#2D2A26] font-medium border border-black/6">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#2D2A26] dark:text-slate-200 font-medium border border-black/6 dark:border-white/10">
                       <Building2 size={12} className="text-[#C5A059]" />
                       {userProfile.college}
                     </span>
                   )}
                   {(userProfile.course || userProfile.branch) && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] text-[#2D2A26] font-medium border border-black/6">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#2D2A26] dark:text-slate-200 font-medium border border-black/6 dark:border-white/10">
                       <GraduationCap size={12} className="text-[#C5A059]" />
                       {[userProfile.course, userProfile.branch].filter(Boolean).join(' - ')}
                     </span>
                   )}
                   {userProfile.yearOfStudy && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#16171D] text-[#DFB76C] font-semibold text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#16171D] dark:bg-slate-800 text-[#DFB76C] font-semibold text-[11px] border border-[#C5A059]/30">
                       {userProfile.yearOfStudy}
                     </span>
                   )}
+                </div>
+              )}
+
+              {ownerLinks.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {ownerLinks.map((link, idx) => (
+                    <a
+                      key={`${link.href}-${idx}`}
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
+                    >
+                      <Globe size={12} />
+                      <span>{link.label}</span>
+                      <ExternalLink size={11} />
+                    </a>
+                  ))}
                 </div>
               )}
             </div>
@@ -2303,7 +2518,7 @@ export function Profile() {
                 </Btn>
               )}
               <Link to="/settings">
-                <Btn v="ghost" className="!min-h-9 !py-1.5 !text-xs text-[#5D574F] !rounded-full">
+                <Btn v="ghost" className="!min-h-9 !py-1.5 !text-xs text-[#5D574F] dark:text-slate-300 !rounded-full">
                   Settings
                 </Btn>
               </Link>
@@ -2317,9 +2532,9 @@ export function Profile() {
               ['Contributions', rawSubmissions.length || userSubs.length || 0],
               ['Builder Level', rankOf(userPixels)]
             ].map(([l, v]) => (
-              <div key={l as string} className="rounded-2xl bg-white/70 p-3.5 border border-black/6 shadow-xs">
-                <p className="text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">{l}</p>
-                <p className="font-['Outfit',sans-serif] font-extrabold text-[#0e1b33] text-lg mt-0.5">{v}</p>
+              <div key={l as string} className="rounded-2xl bg-white/70 dark:bg-slate-800/70 p-3.5 border border-black/6 dark:border-white/10 shadow-xs">
+                <p className="text-[10px] font-bold text-[#8C827A] dark:text-slate-400 uppercase tracking-wider">{l}</p>
+                <p className="font-['Outfit',sans-serif] font-extrabold text-[#0e1b33] dark:text-white text-lg mt-0.5">{v}</p>
               </div>
             ))}
           </div>
@@ -3249,7 +3464,7 @@ export function Admin() {
 
   // Dedicated Reports & Moderation State
   const [reportsList, setReportsList] = useState<ReportItem[]>([]);
-  const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'opportunity' | 'post' | 'resolved'>('all');
+  const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'opportunity' | 'post' | 'user' | 'resolved'>('all');
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null);
 
   // Admin Search, Filter & Pagination State
@@ -3637,11 +3852,16 @@ export function Admin() {
   };
 
   const handleDeleteReportedItem = async (report: ReportItem) => {
+    const isUserReport = report.targetType === 'user';
     setConfirmDialog({
       isOpen: true,
-      title: `Delete Reported ${report.targetType === 'post' ? 'Post' : 'Opportunity'}`,
-      message: `Are you sure you want to permanently delete this reported ${report.targetType}? This will delete the content from the website immediately.`,
-      confirmLabel: 'Delete Item',
+      title: isUserReport
+        ? 'Suspend Reported User'
+        : `Delete Reported ${report.targetType === 'post' ? 'Post' : 'Opportunity'}`,
+      message: isUserReport
+        ? 'Are you sure you want to suspend this reported user account and mark the report resolved?'
+        : `Are you sure you want to permanently delete this reported ${report.targetType}? This will delete the content from the website immediately.`,
+      confirmLabel: isUserReport ? 'Suspend User' : 'Delete Item',
       variant: 'danger',
       onConfirm: async () => {
         setResolvingReportId(report.id);
@@ -3650,12 +3870,12 @@ export function Admin() {
             uid: user?.uid || 'admin',
             email: user?.email || 'admin@pixelminds.org'
           });
-          say(`Reported ${report.targetType} deleted permanently and report resolved`);
+          say(isUserReport ? 'Reported user suspended and report resolved' : `Reported ${report.targetType} deleted permanently and report resolved`);
           loadData();
           const updated = await getAllReports();
           setReportsList(updated);
         } catch (err: any) {
-          say(err?.message || 'Failed to delete reported item');
+          say(err?.message || 'Failed to process reported item');
         } finally {
           setResolvingReportId(null);
         }
@@ -3872,6 +4092,7 @@ export function Admin() {
             if (reportFilter === 'pending') return r.status === 'pending';
             if (reportFilter === 'opportunity') return r.targetType === 'opportunity';
             if (reportFilter === 'post') return r.targetType === 'post';
+            if (reportFilter === 'user') return r.targetType === 'user';
             if (reportFilter === 'resolved') return r.status === 'resolved' || r.status === 'dismissed';
             return true;
           });
@@ -3886,6 +4107,7 @@ export function Admin() {
                   { id: 'pending', label: `Pending (${reportsList.filter(r => r.status === 'pending').length})` },
                   { id: 'opportunity', label: `Opportunities (${reportsList.filter(r => r.targetType === 'opportunity').length})` },
                   { id: 'post', label: `Feed Posts (${reportsList.filter(r => r.targetType === 'post').length})` },
+                  { id: 'user', label: `Users (${reportsList.filter(r => r.targetType === 'user').length})` },
                   { id: 'resolved', label: `Resolved (${reportsList.filter(r => r.status === 'resolved' || r.status === 'dismissed').length})` }
                 ].map((f) => (
                   <button
@@ -4031,7 +4253,7 @@ export function Admin() {
                             className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
                           >
                             <Trash2 size={13} />
-                            Verify &amp; Delete Content
+                            {report.targetType === 'user' ? 'Suspend User' : 'Verify & Delete Content'}
                           </button>
                         </div>
                       )}

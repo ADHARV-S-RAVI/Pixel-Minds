@@ -23,17 +23,16 @@ export function Login() {
   // Automatically redirect if user is already authenticated
   useEffect(() => {
     if (!authLoading && currentUser) {
-      // Check if new user who hasn't completed profile onboarding
-      const userCreatedMs = new Date(currentUser.created_at).getTime();
-      const isNewUser = Date.now() - userCreatedMs < 20 * 60 * 1000;
-      const isDefaultName = !currentUser.displayName || currentUser.displayName.toLowerCase() === 'pixel builder' || currentUser.displayName.toLowerCase() === 'pixel member';
-      const hasNoAcademic = !userProfile?.college && !userProfile?.course && !userProfile?.branch;
-
-      if (isNewUser && (isDefaultName || hasNoAcademic)) {
+      if (userProfile && !userProfile.onboardingCompleted) {
         sessionStorage.setItem('pm_google_signup_pending', 'true');
         localStorage.setItem('pm_google_signup_pending', 'true');
         navigate('/signup', { replace: true });
         return;
+      }
+
+      if (userProfile?.onboardingCompleted) {
+        sessionStorage.removeItem('pm_google_signup_pending');
+        localStorage.removeItem('pm_google_signup_pending');
       }
 
       const rawTarget = sessionStorage.getItem('pm_auth_redirect') || localStorage.getItem('pm_auth_redirect') || redirect;
@@ -146,6 +145,7 @@ export function Login() {
                 </label>
                 <Link
                   to="/forgot-password"
+                  state={{ email: email.trim().toLowerCase() }}
                   className="text-xs font-medium text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 hover:underline transition-colors"
                 >
                   Forgot password?

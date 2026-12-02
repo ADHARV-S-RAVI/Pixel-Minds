@@ -39,7 +39,7 @@ describe("Phase 4: Automated Security Verification & Regression Suite", () => {
       const payload = {
         username: "alex",
         password: "SuperSecretPassword123!",
-        token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+        token: "test-token-placeholder",
         apiKey: "test-api-key-placeholder",
         session_id: "sess_123456789",
       };

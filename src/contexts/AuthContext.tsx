@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import type { User as SupabaseAuthUser, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { User } from '../types';
-import { getUserProfile, createUserProfile, updateUserProfile, generateUniqueUsername } from '../services/users';
+import { getUserProfile, createUserProfile, updateUserProfile, generateUniqueUsername, sanitizeProfileLinks } from '../services/users';
 import { recordReferralSignup } from '../services/referrals';
 import { notifyPixelChange } from '../services/notifications';
 import { getAuthRedirectUrl } from '../utils/authRedirect';
@@ -21,7 +21,7 @@ export interface AuthContextType {
   user: AuthUser | null;
   userProfile: User | null;
   loading: boolean;
-  loginWithGoogle: (targetRedirect?: string) => Promise<void>;
+  loginWithGoogle: (targetRedirect?: string, callbackPath?: string) => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
   signupWithEmail: (
     email: string,
@@ -51,7 +51,7 @@ export interface AuthContextType {
   verifyRecoveryOtp: (email: string, token: string) => Promise<{ user: any; session: any }>;
   resetPasswordForEmail: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (scope?: 'local' | 'global' | 'others') => Promise<void>;
   refreshProfile: () => Promise<void>;
   incrementPixels: (delta: number, actionName?: string, reasonText?: string, idempotencyKey?: string) => Promise<void> | void;
 }
@@ -62,7 +62,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   userProfile: null,
   loading: true,
-  loginWithGoogle: async (_targetRedirect?: string) => {},
+  loginWithGoogle: async (_targetRedirect?: string, _callbackPath?: string) => {},
   loginWithEmail: async () => {},
   signupWithEmail: async () => ({ needsEmailVerification: false }),
   verifySignupOtp: async () => ({ user: null, session: null }),
@@ -228,7 +228,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             college: extraDetails?.college || authUser.user_metadata?.college,
             course: extraDetails?.course || authUser.user_metadata?.course,
             yearOfStudy: extraDetails?.yearOfStudy || authUser.user_metadata?.year_of_study,
-            branch: extraDetails?.branch || authUser.user_metadata?.branch
+            branch: extraDetails?.branch || authUser.user_metadata?.branch,
+            onboardingCompleted: Boolean(extraDetails?.name || authUser.user_metadata?.onboarding_completed)
           });
           await handleReferralAttribution(uid, authUser);
           return profile;
@@ -249,17 +250,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!extraDetails) {
         inFlightProfileLoadsRef.current.delete(uid);
       }
-    }
-  };
-
-  const fetchProfile = async (uid: string, authUser?: SupabaseAuthUser) => {
-    try {
-      const profile = await fetchProfileWithRetry(uid, authUser);
-      if (profile) {
-        setUserData(profile);
-      }
-    } catch (err) {
-      console.error('Failed to load profile:', err);
     }
   };
 
@@ -444,14 +434,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const loginWithGoogle = async (targetRedirect?: string) => {
+  const loginWithGoogle = async (targetRedirect?: string, callbackPath = '/') => {
     if (targetRedirect) {
       sessionStorage.setItem('pm_auth_redirect', targetRedirect);
       localStorage.setItem('pm_auth_redirect', targetRedirect);
     }
     setOAuthInProgressFlag();
 
-    const redirectUrl = getAuthRedirectUrl('/');
+    const redirectUrl = getAuthRedirectUrl(callbackPath);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -479,6 +469,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const profile = await fetchProfileWithRetry(data.user.id, data.user);
       if (profile) {
+        if (!profile.onboardingCompleted) {
+          await updateUserProfile(data.user.id, { onboardingCompleted: true }).catch(() => {});
+          profile.onboardingCompleted = true;
+        }
         setUserData(profile);
       }
       const authUser = formatAuthUser(data.user);
@@ -513,7 +507,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           college: studentDetails?.college || '',
           course: studentDetails?.course || '',
           year_of_study: studentDetails?.yearOfStudy || '',
-          branch: studentDetails?.branch || ''
+          branch: studentDetails?.branch || '',
+          onboarding_completed: true
         }
       }
     });
@@ -559,6 +554,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         username: cleanUsername || data.user.user_metadata?.username
       });
       if (profile) {
+        if (!profile.onboardingCompleted) {
+          await updateUserProfile(data.user.id, { onboardingCompleted: true }).catch(() => {});
+          profile.onboardingCompleted = true;
+        }
         setUserData(profile);
       }
       const authUser = formatAuthUser(data.user);
@@ -604,20 +603,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
   };
 
-  const logout = async () => {
+  const logout = async (scope: 'local' | 'global' | 'others' = 'local') => {
     clearOAuthInProgressFlag();
-    if (typeof window !== 'undefined') {
+    if (scope !== 'others' && typeof window !== 'undefined') {
       sessionStorage.removeItem('pm_auth_redirect');
       localStorage.removeItem('pm_auth_redirect');
+      sessionStorage.removeItem('pm_google_signup_pending');
+      localStorage.removeItem('pm_google_signup_pending');
     }
-    await supabase.auth.signOut();
-    setCurrentUser(null);
-    setUserData(null);
+    const { error } = await supabase.auth.signOut({ scope });
+    if (error) throw error;
+    if (scope !== 'others') {
+      setCurrentUser(null);
+      setUserData(null);
+    }
   };
 
   const refreshProfile = async () => {
     if (currentUser?.id) {
-      await fetchProfile(currentUser.id);
+      const freshProfile = await getUserProfile(currentUser.id);
+      if (freshProfile) {
+        setUserData(freshProfile);
+      }
     }
   };
 
@@ -657,15 +664,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   id: updatedRow.id,
                   email: updatedRow.email || currentUser.email || '',
                   displayName: updatedRow.full_name || (updatedRow.username ? `@${updatedRow.username}` : (currentUser.displayName || 'Pixel Member')),
+                  username: updatedRow.username || undefined,
                   photoURL: updatedRow.avatar_url || currentUser.photoURL || '',
+                  bannerUrl: updatedRow.banner_url || '',
                   role: updatedRow.role || 'user',
-                  pixels: updatedRow.pixels || 0,
+                  pixels: updatedRow.pixels ?? 0,
                   status: updatedRow.is_suspended ? 'suspended' : 'active',
+                  isDeactivated: Boolean(updatedRow.is_deactivated),
+                  deactivatedAt: updatedRow.deactivated_at || null,
                   bio: updatedRow.bio || '',
-                  opportunitiesShared: updatedRow.opportunities_shared || 0,
-                  approvedSubmissions: updatedRow.approved_submissions || 0,
-                  referrals: updatedRow.referrals || 0,
-                  contributions: updatedRow.contributions || 0,
+                  profileLinks: sanitizeProfileLinks(updatedRow.profile_links),
+                  onboardingCompleted: updatedRow.onboarding_completed !== false,
+                  opportunitiesShared: updatedRow.opportunities_shared ?? 0,
+                  approvedSubmissions: updatedRow.approved_submissions ?? 0,
+                  referrals: updatedRow.referrals ?? 0,
+                  contributions: updatedRow.contributions ?? 0,
                   badges: updatedRow.badges || [],
                   referralId: updatedRow.referral_id || '',
                   college: updatedRow.college || '',
@@ -680,10 +693,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 ...prev,
                 pixels: typeof updatedRow.pixels === 'number' ? updatedRow.pixels : prev.pixels,
                 bio: updatedRow.bio ?? prev.bio,
+                username: updatedRow.username ?? prev.username,
                 role: updatedRow.role ?? prev.role,
                 displayName: updatedRow.full_name ?? prev.displayName,
                 photoURL: updatedRow.avatar_url ?? prev.photoURL,
+                bannerUrl: updatedRow.banner_url !== undefined ? (updatedRow.banner_url || '') : prev.bannerUrl,
+                profileLinks: updatedRow.profile_links !== undefined ? sanitizeProfileLinks(updatedRow.profile_links) : prev.profileLinks,
+                onboardingCompleted: updatedRow.onboarding_completed !== undefined ? updatedRow.onboarding_completed !== false : prev.onboardingCompleted,
                 status: updatedRow.is_suspended ? 'suspended' : 'active',
+                isDeactivated: updatedRow.is_deactivated !== undefined ? Boolean(updatedRow.is_deactivated) : prev.isDeactivated,
+                deactivatedAt: updatedRow.deactivated_at !== undefined ? (updatedRow.deactivated_at || null) : prev.deactivatedAt,
                 opportunitiesShared: updatedRow.opportunities_shared ?? prev.opportunitiesShared,
                 approvedSubmissions: updatedRow.approved_submissions ?? prev.approvedSubmissions,
                 referrals: updatedRow.referrals ?? prev.referrals,

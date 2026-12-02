@@ -9,7 +9,7 @@ import { createReport } from '../services/reports';
 interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  targetType: 'opportunity' | 'post';
+  targetType: 'opportunity' | 'post' | 'user';
   targetId: string;
   targetTitle: string;
   targetContent?: string;
@@ -32,6 +32,15 @@ const POST_REASONS = [
   'False or misleading information',
   'Broken link or malicious URL',
   'Other violation'
+];
+
+const USER_REASONS = [
+  'Fake or impersonation account',
+  'Harassment, bullying, or hate speech',
+  'Spam, scam, or unsolicited promotion',
+  'Inappropriate or explicit profile content',
+  'Suspicious or malicious external links',
+  'Other issue'
 ];
 
 export const ReportModal: React.FC<ReportModalProps> = ({
@@ -89,7 +98,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   if (!isOpen) return null;
   if (typeof document === 'undefined') return null;
 
-  const reasons = targetType === 'opportunity' ? OPPORTUNITY_REASONS : POST_REASONS;
+  const reasons =
+    targetType === 'opportunity'
+      ? OPPORTUNITY_REASONS
+      : targetType === 'user'
+      ? USER_REASONS
+      : POST_REASONS;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

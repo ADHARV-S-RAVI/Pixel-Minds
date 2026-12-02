@@ -428,36 +428,37 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 p-6 sm:p-8 shadow-2xl text-center"
+            className="relative w-full max-w-md rounded-3xl pm-glass-card bg-white/95 dark:bg-[#0B1628]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 p-6 sm:p-8 shadow-2xl text-center text-[#0e1b33] dark:text-white"
           >
             <button
               type="button"
               onClick={() => setShowAuthPrompt(false)}
               aria-label="Close modal"
-              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-700 dark:text-slate-300 bg-slate-100/80 dark:bg-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/20 transition cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/20 transition cursor-pointer"
             >
               <X size={18} />
             </button>
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/10 dark:bg-sky-400/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 dark:border-sky-400/20">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 border border-sky-500/20 dark:border-sky-400/25">
               <PixelMark s={8} />
             </div>
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mb-2">Login to Access Referrals</h3>
+            <h3 className="text-lg font-extrabold text-[#0e1b33] dark:text-white mb-2">Refer &amp; Earn Pixels</h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-              Sign in or create a free Pixel Minds account to get your unique referral link and earn +25 Pixels.
+              Sign up for a Pixel Minds account to get your unique referral link and earn +25 Pixels for every friend who joins.
             </p>
-            <div className="flex flex-col gap-2.5">
-              <a
-                href="/login"
-                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20 transition active:scale-[0.98]"
-              >
-                Sign In
-              </a>
+            <div className="flex flex-col items-center gap-3">
               <a
                 href="/signup"
-                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 transition active:scale-[0.98]"
+                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-sky-500 dark:hover:bg-sky-400 shadow-md shadow-blue-500/20 transition active:scale-[0.98]"
               >
-                Create Free Account
+                Sign Up
               </a>
+              <button
+                type="button"
+                onClick={() => setShowAuthPrompt(false)}
+                className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition cursor-pointer py-1 bg-transparent border-0"
+              >
+                Maybe Later
+              </button>
             </div>
           </div>
         </div>
