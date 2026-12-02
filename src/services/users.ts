@@ -1,7 +1,25 @@
 import { supabase } from '../lib/supabase';
 import { recordReferralSignup } from './referrals';
 import { validateUsername } from '../utils/moderation';
-import type { User } from '../types';
+import { safeUrl } from '../utils/text';
+import type { ProfileLink, User } from '../types';
+import type { Json } from '../types/database';
+
+export const MAX_PROFILE_LINKS = 5;
+
+export const sanitizeProfileLinks = (raw: unknown): ProfileLink[] => {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: ProfileLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const label = typeof (item as any).label === 'string' ? (item as any).label.trim().slice(0, 40) : '';
+    const validUrl = typeof (item as any).url === 'string' ? safeUrl((item as any).url) : null;
+    if (!label || !validUrl) continue;
+    cleaned.push({ label, url: validUrl });
+    if (cleaned.length >= MAX_PROFILE_LINKS) break;
+  }
+  return cleaned;
+};
 
 /**
  * Fetch a user profile from Supabase profiles table
@@ -35,14 +53,16 @@ export const getUserProfile = async (uid: string): Promise<User | null> => {
           displayName: (hasRealPubName ? rawPubName : undefined) || (pubData.username ? `@${pubData.username}` : 'Pixel Member'),
           username: pubData.username || undefined,
           photoURL: pubData.avatar_url || '',
+          bannerUrl: pubData.banner_url || '',
           role: 'user',
-          pixels: pubData.pixels || 0,
+          pixels: pubData.pixels ?? 0,
           status: 'active',
           bio: pubData.bio || '',
-          opportunitiesShared: pubData.opportunities_shared || 0,
-          approvedSubmissions: pubData.approved_submissions || 0,
+          profileLinks: sanitizeProfileLinks(pubData.profile_links),
+          opportunitiesShared: pubData.opportunities_shared ?? 0,
+          approvedSubmissions: pubData.approved_submissions ?? 0,
           referrals: 0,
-          contributions: pubData.contributions || 0,
+          contributions: pubData.contributions ?? 0,
           badges: pubData.badges || [],
           referralId: '',
           college: '',
@@ -63,14 +83,19 @@ export const getUserProfile = async (uid: string): Promise<User | null> => {
       displayName: (hasRealDataName ? rawDataName : undefined) || (data.username ? `@${data.username}` : (data.email ? data.email.split('@')[0] : 'Pixel Member')),
       username: data.username || undefined,
       photoURL: data.avatar_url || '',
+      bannerUrl: data.banner_url || '',
       role: data.role || 'user',
-      pixels: data.pixels || 0,
+      pixels: data.pixels ?? 0,
       status: data.is_suspended ? 'suspended' : 'active',
+      isDeactivated: Boolean((data as any).is_deactivated),
+      deactivatedAt: (data as any).deactivated_at || null,
       bio: data.bio || '',
-      opportunitiesShared: data.opportunities_shared || 0,
-      approvedSubmissions: data.approved_submissions || 0,
-      referrals: data.referrals || 0,
-      contributions: data.contributions || 0,
+      profileLinks: sanitizeProfileLinks(data.profile_links),
+      onboardingCompleted: data.onboarding_completed !== false,
+      opportunitiesShared: data.opportunities_shared ?? 0,
+      approvedSubmissions: data.approved_submissions ?? 0,
+      referrals: data.referrals ?? 0,
+      contributions: data.contributions ?? 0,
       badges: data.badges || [],
       referralId: data.referral_id || '',
       college: data.college || '',
@@ -172,6 +197,9 @@ export const createUserProfile = async (uid: string, data: Partial<User>): Promi
     full_name: data.displayName || 'New User',
     username: chosenUsername,
     avatar_url: data.photoURL || '',
+    banner_url: data.bannerUrl || null,
+    profile_links: sanitizeProfileLinks(data.profileLinks),
+    onboarding_completed: data.onboardingCompleted ?? false,
     role: 'user' as const, // Strict enforcement: only 'user' on signup
     pixels: 0,
     is_suspended: false,
@@ -250,7 +278,10 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
     full_name?: string | null;
     username?: string | null;
     avatar_url?: string | null;
+    banner_url?: string | null;
     bio?: string | null;
+    profile_links?: Json;
+    onboarding_completed?: boolean;
     college?: string | null;
     course?: string | null;
     year_of_study?: string | null;
@@ -259,7 +290,10 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
   if (data.displayName !== undefined) updates.full_name = data.displayName;
   if (data.username !== undefined) updates.username = data.username ? data.username.toLowerCase().trim() : null;
   if (data.photoURL !== undefined) updates.avatar_url = data.photoURL;
+  if (data.bannerUrl !== undefined) updates.banner_url = data.bannerUrl ? data.bannerUrl : null;
   if (data.bio !== undefined) updates.bio = data.bio;
+  if (data.profileLinks !== undefined) updates.profile_links = sanitizeProfileLinks(data.profileLinks) as unknown as Json;
+  if (data.onboardingCompleted !== undefined) updates.onboarding_completed = data.onboardingCompleted;
   if (data.college !== undefined) updates.college = data.college;
   if (data.course !== undefined) updates.course = data.course;
   if (data.yearOfStudy !== undefined) updates.year_of_study = data.yearOfStudy;
@@ -267,10 +301,11 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
 
   if (Object.keys(updates).length === 0) return;
 
-  let { error } = await supabase
+  let { data: updatedRows, error } = await supabase
     .from('profiles')
     .update(updates)
-    .eq('id', uid);
+    .eq('id', uid)
+    .select('id');
 
   // Schema cache resilience: if 'username' column is not in PostgREST schema cache yet
   if (error && (error.message?.includes("'username'") || (error as any).code === 'PGRST204') && updates.username !== undefined) {
@@ -280,16 +315,43 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
       const retry = await supabase
         .from('profiles')
         .update(updates)
-        .eq('id', uid);
+        .eq('id', uid)
+        .select('id');
       error = retry.error;
+      updatedRows = retry.data;
     } else {
       error = null;
+      updatedRows = [{ id: uid }];
     }
   }
 
   if (error) {
     console.error('Error updating profile:', error.message);
     throw error;
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error('Profile update failed: no matching profile record was updated.');
+  }
+};
+
+/**
+ * Soft-deactivate the authenticated user's own account via SECURITY DEFINER RPC.
+ */
+export const deactivateOwnAccount = async (): Promise<void> => {
+  const { error } = await (supabase.rpc as any)('deactivate_own_account');
+  if (error) {
+    throw new Error(error.message || 'Failed to deactivate account.');
+  }
+};
+
+/**
+ * Reactivate the authenticated user's own deactivated account via SECURITY DEFINER RPC.
+ */
+export const reactivateOwnAccount = async (): Promise<void> => {
+  const { error } = await (supabase.rpc as any)('reactivate_own_account');
+  if (error) {
+    throw new Error(error.message || 'Failed to reactivate account.');
   }
 };
 
@@ -371,14 +433,16 @@ export const getUserProfileByUsername = async (username: string): Promise<User |
       displayName: (hasRealDataName ? rawDataName : undefined) || (data.username ? `@${data.username}` : 'Pixel Member'),
       username: data.username || undefined,
       photoURL: data.avatar_url || '',
+      bannerUrl: data.banner_url || '',
       role: 'user',
-      pixels: data.pixels || 0,
+      pixels: data.pixels ?? 0,
       status: 'active',
       bio: data.bio || '',
-      opportunitiesShared: data.opportunities_shared || 0,
-      approvedSubmissions: data.approved_submissions || 0,
+      profileLinks: sanitizeProfileLinks(data.profile_links),
+      opportunitiesShared: data.opportunities_shared ?? 0,
+      approvedSubmissions: data.approved_submissions ?? 0,
       referrals: 0,
-      contributions: data.contributions || 0,
+      contributions: data.contributions ?? 0,
       badges: data.badges || [],
       referralId: '',
       college: '',

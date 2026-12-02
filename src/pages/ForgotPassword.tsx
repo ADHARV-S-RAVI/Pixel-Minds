@@ -1,13 +1,27 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Mail, CheckCircle2, RotateCw, Eye, EyeOff } from '@/components/Icons';
 import { useAuth } from '../contexts/AuthContext';
 import { PixelMark } from '../components/PixelMark';
 import { OtpInput } from '../components/OtpInput';
 
 export function ForgotPassword() {
+  const { user, resetPasswordForEmail, verifyRecoveryOtp, updatePassword } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const initialEmail = (
+    user?.email ||
+    (location.state as { email?: string } | null)?.email ||
+    searchParams.get('email') ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+
   const [step, setStep] = useState<'email' | 'otp' | 'new_password' | 'success'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -19,9 +33,6 @@ export function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  const { resetPasswordForEmail, verifyRecoveryOtp, updatePassword } = useAuth();
-  const navigate = useNavigate();
-
   // Cooldown countdown timer
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -31,11 +42,12 @@ export function ForgotPassword() {
     return () => clearInterval(interval);
   }, [resendCooldown]);
 
-  // Step 1: Submit Email for Recovery OTP
+  // Step 1: Send Recovery OTP to the entered registered email (Supabase only dispatches if the account exists)
   const handleSendRecoveryCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) {
-      setError('Please enter your email address.');
+    const targetEmail = email.trim().toLowerCase();
+    if (!targetEmail) {
+      setError('Please enter your registered email address.');
       return;
     }
 
@@ -43,19 +55,18 @@ export function ForgotPassword() {
       setError('');
       setMessage('');
       setLoading(true);
-      await resetPasswordForEmail(email.trim());
+      await resetPasswordForEmail(targetEmail);
       setStep('otp');
       setResendCooldown(60);
-      setMessage(`If an account is associated with ${email.trim()}, a 6-digit verification code has been sent.`);
+      setMessage(`If an account is associated with ${targetEmail}, a 6-digit verification code has been sent.`);
     } catch (err: any) {
       const msg = err?.message || '';
       if (msg.includes('504') || msg.toLowerCase().includes('gateway timeout')) {
         setError('Server timeout dispatching recovery email. Please ensure custom SMTP in Supabase is using port 587 with STARTTLS, or try again.');
       } else if (msg.toLowerCase().includes('user not found') || msg.toLowerCase().includes('no user')) {
-        // Generic response to prevent user enumeration
         setStep('otp');
         setResendCooldown(60);
-        setMessage(`If an account is associated with ${email.trim()}, a 6-digit verification code has been sent.`);
+        setMessage(`If an account is associated with ${targetEmail}, a 6-digit verification code has been sent.`);
       } else {
         setError(msg || 'Failed to send password recovery code. Please check your email and try again.');
       }
@@ -71,12 +82,14 @@ export function ForgotPassword() {
       setError('Please enter the full 6-digit recovery code.');
       return;
     }
+    const targetEmail = email.trim().toLowerCase();
+    if (!targetEmail) return;
 
     try {
       setError('');
       setMessage('');
       setLoading(true);
-      await verifyRecoveryOtp(email.trim(), token);
+      await verifyRecoveryOtp(targetEmail, token);
       setStep('new_password');
     } catch (err: any) {
       const msg = err?.message || '';
@@ -94,14 +107,15 @@ export function ForgotPassword() {
 
   // Resend Recovery OTP
   const handleResendOtp = async () => {
-    if (resendCooldown > 0 || loading) return;
+    const targetEmail = email.trim().toLowerCase();
+    if (resendCooldown > 0 || loading || !targetEmail) return;
 
     try {
       setError('');
       setMessage('');
       setResendCooldown(60);
-      await resetPasswordForEmail(email.trim());
-      setMessage(`A new 6-digit recovery code has been sent to ${email.trim()}.`);
+      await resetPasswordForEmail(targetEmail);
+      setMessage(`A new 6-digit recovery code has been sent to ${targetEmail}.`);
     } catch (err: any) {
       setError(err?.message || 'Failed to resend code. Please try again.');
     }
@@ -134,46 +148,43 @@ export function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-[85vh] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden max-w-full">
-      {/* Background Sky-Blue Glow Orb */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-sky-500/15 via-blue-600/10 to-transparent blur-3xl -z-10" />
-
+    <div className="min-h-[82vh] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 max-w-full">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="rounded-3xl bg-[#11243D]/95 backdrop-blur-2xl border border-sky-500/20 p-8 sm:p-10 shadow-[0_25px_50px_-12px_rgba(11,22,40,0.6)] text-white relative overflow-hidden">
-          {/* Header Brand */}
+        <div className="rounded-3xl pm-glass-card p-6 sm:p-8 text-[#0e1b33] dark:text-white">
+          {/* Brand Header Inside Box */}
           <div className="flex flex-col items-center mb-6 text-center">
-            <div className="p-2.5 rounded-2xl bg-white/10 border border-white/15 mb-3 shadow-xs">
-              <PixelMark s={8} />
-            </div>
+            <Link to="/" className="inline-block transition-transform hover:scale-105 active:scale-95 mb-3">
+              <PixelMark s={9} />
+            </Link>
 
             {step === 'email' && (
               <>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   Reset your password
                 </h2>
-                <p className="mt-1.5 text-xs text-slate-300 max-w-xs">
-                  Enter the email associated with your account and we will send you a 6-digit recovery code.
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs">
+                  Enter your registered email address and we will send a 6-digit recovery code if an account exists.
                 </p>
               </>
             )}
 
             {step === 'otp' && (
               <>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   Enter recovery code
                 </h2>
-                <p className="mt-1.5 text-xs text-slate-300 max-w-xs">
-                  We sent a 6-digit code to <span className="font-semibold text-sky-400">{email}</span>
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs">
+                  We sent a 6-digit code to <span className="font-semibold text-blue-600 dark:text-sky-400">{email.trim().toLowerCase()}</span>
                 </p>
               </>
             )}
 
             {step === 'new_password' && (
               <>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   Create new password
                 </h2>
-                <p className="mt-1.5 text-xs text-slate-300 max-w-xs">
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs">
                   Your code was verified. Please enter your new password below.
                 </p>
               </>
@@ -181,10 +192,10 @@ export function ForgotPassword() {
 
             {step === 'success' && (
               <>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   Password updated!
                 </h2>
-                <p className="mt-1.5 text-xs text-slate-300 max-w-xs">
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs">
                   Your password has been changed successfully. You can now sign in with your new credentials.
                 </p>
               </>
@@ -192,24 +203,24 @@ export function ForgotPassword() {
           </div>
 
           {error && (
-            <div className="mb-5 bg-rose-500/10 border border-rose-500/25 text-rose-300 px-4 py-3 rounded-2xl text-xs" role="alert">
+            <div className="mb-5 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 px-3.5 py-2.5 rounded-2xl text-xs" role="alert">
               {error}
             </div>
           )}
 
           {message && (
-            <div className="mb-5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-4 py-3 rounded-2xl text-xs flex items-start gap-2" role="alert">
-              <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+            <div className="mb-5 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-3.5 py-2.5 rounded-2xl text-xs flex items-start gap-2" role="status">
+              <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <span>{message}</span>
             </div>
           )}
 
-          {/* STEP 1: Enter Email */}
+          {/* STEP 1: Enter Registered Email */}
           {step === 'email' && (
             <form className="space-y-4" onSubmit={handleSendRecoveryCode}>
               <div>
-                <label htmlFor="email" className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Email address
+                <label htmlFor="email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+                  Registered Email
                 </label>
                 <div className="relative">
                   <input
@@ -220,8 +231,8 @@ export function ForgotPassword() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full px-4 py-2.5 bg-[#0B1628]/70 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-all"
                     placeholder="you@example.com"
+                    className="block w-full px-4 py-2.5 pr-10 pm-glass-input rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500 dark:focus:border-sky-400 transition-all"
                   />
                   <Mail size={16} className="absolute right-3 top-3 text-slate-400 pointer-events-none" />
                 </div>
@@ -230,7 +241,7 @@ export function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-[0_4px_16px_rgba(14,165,233,0.3)] cursor-pointer mt-2"
+                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-sky-500 dark:hover:bg-sky-400 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-md cursor-pointer mt-2"
               >
                 {loading ? (
                   <>
@@ -251,7 +262,7 @@ export function ForgotPassword() {
           {step === 'otp' && (
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider text-center">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider text-center">
                   Enter 6-Digit Recovery Code
                 </label>
                 <OtpInput
@@ -271,7 +282,7 @@ export function ForgotPassword() {
                 type="button"
                 onClick={() => handleVerifyOtp()}
                 disabled={loading || otp.length !== 6}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-[0_4px_16px_rgba(14,165,233,0.3)] cursor-pointer mt-2"
+                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-sky-500 dark:hover:bg-sky-400 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-md cursor-pointer mt-2"
               >
                 {loading ? (
                   <>
@@ -280,38 +291,23 @@ export function ForgotPassword() {
                   </>
                 ) : (
                   <>
-                    <span>Verify Code & Continue</span>
+                    <span>Verify Code &amp; Continue</span>
                     <ArrowRight size={14} />
                   </>
                 )}
               </button>
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-700/60 text-xs">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200/70 dark:border-white/10 text-xs">
                 <button
                   type="button"
                   onClick={handleResendOtp}
                   disabled={resendCooldown > 0 || loading}
-                  className="inline-flex items-center gap-1.5 font-semibold text-sky-400 hover:text-sky-300 disabled:text-slate-500 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 disabled:text-slate-400 transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   <RotateCw size={13} className={resendCooldown > 0 ? 'animate-spin' : ''} />
                   <span>
                     {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('email');
-                    setOtp('');
-                    setError('');
-                    setMessage('');
-                  }}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  <ArrowLeft size={13} />
-                  <span>Change email</span>
                 </button>
               </div>
             </div>
@@ -321,7 +317,7 @@ export function ForgotPassword() {
           {step === 'new_password' && (
             <form className="space-y-4" onSubmit={handleUpdatePassword}>
               <div>
-                <label htmlFor="new-pass" className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+                <label htmlFor="new-pass" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
                   New password
                 </label>
                 <div className="relative">
@@ -332,13 +328,14 @@ export function ForgotPassword() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full px-4 py-2.5 pr-10 bg-[#0B1628]/70 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-all"
+                    className="block w-full px-4 py-2.5 pr-10 pm-glass-input rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500 dark:focus:border-sky-400 transition-all"
                     placeholder="At least 6 characters"
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -346,7 +343,7 @@ export function ForgotPassword() {
               </div>
 
               <div>
-                <label htmlFor="confirm-pass" className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+                <label htmlFor="confirm-pass" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
                   Confirm new password
                 </label>
                 <div className="relative">
@@ -357,13 +354,14 @@ export function ForgotPassword() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="block w-full px-4 py-2.5 pr-10 bg-[#0B1628]/70 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-all"
+                    className="block w-full px-4 py-2.5 pr-10 pm-glass-input rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500 dark:focus:border-sky-400 transition-all"
                     placeholder="Repeat new password"
                   />
                   <button
                     type="button"
+                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -373,7 +371,7 @@ export function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-[0_4px_16px_rgba(14,165,233,0.3)] cursor-pointer mt-2"
+                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-sky-500 dark:hover:bg-sky-400 active:scale-[0.98] focus:outline-none disabled:opacity-50 transition-all shadow-md cursor-pointer mt-2"
               >
                 {loading ? (
                   <>
@@ -393,16 +391,16 @@ export function ForgotPassword() {
           {/* STEP 4: Success Screen */}
           {step === 'success' && (
             <div className="text-center space-y-4">
-              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <CheckCircle2 size={24} />
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 You can now log in to Pixel Minds using your new password.
               </p>
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] transition-all shadow-[0_4px_16px_rgba(14,165,233,0.3)] cursor-pointer"
+                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-full text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-sky-500 dark:hover:bg-sky-400 active:scale-[0.98] transition-all shadow-md cursor-pointer"
               >
                 <span>Go to Sign In</span>
                 <ArrowRight size={14} />
@@ -414,7 +412,7 @@ export function ForgotPassword() {
             <div className="mt-6 text-center">
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 hover:text-sky-300 hover:underline transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 hover:underline transition-colors"
               >
                 <ArrowLeft size={14} />
                 <span>Back to sign in</span>

@@ -159,23 +159,24 @@ export function Signup() {
   useEffect(() => {
     if (authLoading || !user) return;
 
-    // Check if new user who hasn't completed profile onboarding
-    const userCreatedMs = new Date(user.created_at).getTime();
-    const isNewUser = Date.now() - userCreatedMs < 20 * 60 * 1000;
-    const isDefaultName = !user.displayName || user.displayName.toLowerCase() === 'pixel builder' || user.displayName.toLowerCase() === 'pixel member';
-    const hasNoAcademic = !userProfile?.college && !userProfile?.course && !userProfile?.branch;
-
-    const googleSignupPending =
+    // Use persisted onboarding state once userProfile is loaded so existing Google users are not re-prompted
+    const hasPendingFlag =
       sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
-      localStorage.getItem('pm_google_signup_pending') === 'true' ||
-      (isNewUser && (isDefaultName || hasNoAcademic));
+      localStorage.getItem('pm_google_signup_pending') === 'true';
+    const googleSignupPending = userProfile
+      ? !userProfile.onboardingCompleted
+      : hasPendingFlag;
 
     if (googleSignupPending) {
-      // User just authenticated via Google from Signup: advance to Step 2 to complete details
+      // User just authenticated via Google and needs to complete Step 2 details
       setIsGoogleSignupProfile(true);
       setWizardStep(2);
-      if (!name && (user.displayName || userProfile?.displayName)) {
-        setName(user.displayName || userProfile?.displayName || '');
+      const googleName =
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        (userProfile?.displayName && !userProfile.displayName.startsWith('@') ? userProfile.displayName : '');
+      if (!name && googleName) {
+        setName(googleName);
       }
       if (!username && userProfile?.username) {
         setUsername(userProfile.username);
@@ -193,6 +194,11 @@ export function Signup() {
         setSelectedBranch(userProfile.branch);
       }
       return;
+    }
+
+    if (hasPendingFlag && userProfile?.onboardingCompleted) {
+      sessionStorage.removeItem('pm_google_signup_pending');
+      localStorage.removeItem('pm_google_signup_pending');
     }
 
     // Normal authenticated redirect
@@ -365,7 +371,8 @@ export function Signup() {
           college: college.trim(),
           course: finalCourse,
           yearOfStudy: yearOfStudy.trim(),
-          branch: finalBranch
+          branch: finalBranch,
+          onboardingCompleted: true
         });
 
         if (enteredRef) {
@@ -538,7 +545,7 @@ export function Signup() {
         localStorage.removeItem('pm_ref_code');
         sessionStorage.removeItem('pm_ref_code');
       }
-      await loginWithGoogle(target);
+      await loginWithGoogle(target, '/signup');
       // OAuth redirects browser to Google; do not navigate client-side
     } catch {
       setError('Unable to sign in with Google. Please try again.');

@@ -1,17 +1,27 @@
 export type Role = 'user' | 'admin';
 export type OpportunityStatus = 'draft' | 'pending' | 'published' | 'approved' | 'rejected' | 'expired' | 'archived';
 
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
+
 export interface User {
   id: string;
   email: string;
   displayName: string;
   username?: string;
   photoURL?: string;
+  bannerUrl?: string;
   role: Role;
   pixels: number;
   status: 'active' | 'suspended';
   is_suspended?: boolean;
+  isDeactivated?: boolean;
+  deactivatedAt?: string | null;
   bio?: string;
+  profileLinks?: ProfileLink[];
+  onboardingCompleted?: boolean;
   opportunitiesShared: number;
   approvedSubmissions: number;
   referrals: number;

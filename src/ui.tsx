@@ -142,7 +142,7 @@ export const Card: FC<{
 );
 
 export const Badge: FC<{ children: ReactNode; className?: string }> = ({ children, className = '' }) => (
-  <span className={`inline-flex items-center rounded-lg bg-blue-50/80 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200/80 ${className}`}>
+  <span className={`inline-flex items-center rounded-lg bg-blue-50/80 dark:bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:text-sky-300 border border-blue-200/80 dark:border-sky-400/30 ${className}`}>
     {children}
   </span>
 );
@@ -272,7 +272,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
 
         {/* Top Header */}
         <div className="flex items-center justify-between gap-2 mb-3 relative z-10">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 border border-blue-200/80 px-3 py-1 text-xs font-bold text-blue-700 shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 dark:bg-sky-500/15 border border-blue-200/80 dark:border-sky-400/30 px-3 py-1 text-xs font-bold text-blue-700 dark:text-sky-300 shadow-2xs">
             <Code2 size={13} className="text-blue-600 shrink-0" />
             <span className="truncate">Featured · {o.cat}</span>
           </span>
@@ -404,7 +404,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
         {/* Top Header: Category Tag & Save Bookmark */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
           {isHackathon ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 border border-blue-200/80 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 dark:bg-sky-500/15 border border-blue-200/80 dark:border-sky-400/30 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:text-sky-300">
               <Code2 size={12} className="text-blue-600 shrink-0" />
               <span>Hackathon</span>
             </span>
@@ -414,7 +414,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
               <span>Internship</span>
             </span>
           ) : isScholarship ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 border border-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
               <GraduationCap size={12} className="text-amber-600 shrink-0" />
               <span>Scholarship</span>
             </span>
