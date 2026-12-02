@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, X, LogIn, UserPlus } from '@/components/Icons';
+import { Users, X, LogIn } from '@/components/Icons';
 import { Link, useLocation } from 'react-router-dom';
 
 interface AuthPromptModalProps {
@@ -67,21 +67,12 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
         {/* Action Buttons */}
         <div className="mt-6 space-y-2.5">
           <Link
-            to={`/login?redirect=${encodeURIComponent(redirectUrl)}&msg=${encodeURIComponent('Please sign in to continue.')}`}
+            to={`/signup?redirect=${encodeURIComponent(redirectUrl)}&msg=${encodeURIComponent('Please sign in to continue.')}`}
             onClick={onClose}
             className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 shadow-md shadow-blue-500/20 transition active:scale-[0.98] cursor-pointer"
           >
             <LogIn size={16} />
             <span>Sign In</span>
-          </Link>
-
-          <Link
-            to={`/signup?redirect=${encodeURIComponent(redirectUrl)}`}
-            onClick={onClose}
-            className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-[#0e1b33] dark:text-white bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 transition active:scale-[0.98] cursor-pointer"
-          >
-            <UserPlus size={16} />
-            <span>Create Free Account</span>
           </Link>
 
           <button

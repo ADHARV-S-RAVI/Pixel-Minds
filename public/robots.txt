@@ -20,6 +20,11 @@ Disallow: /profile
 Disallow: /applications
 Disallow: /bookmarks
 Disallow: /notifications
+Disallow: /submit
+Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /api/
 
 Sitemap: https://pixel-minds.tech/sitemap.xml
