@@ -16,7 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { PixelMark } from '../components/PixelMark';
 import { OtpInput } from '../components/OtpInput';
 import { validateReferralCode, recordReferralSignup } from '../services/referrals';
-import { checkUsernameAvailable, updateUserProfile } from '../services/users';
+import { checkUsernameAvailable, completeUserOnboarding } from '../services/users';
 import { COURSE_OPTIONS, getBranchesForCourse } from '../data/academicOptions';
 import { safeRedirectUrl } from '../utils/text';
 import { validateFullName, validateUsername } from '../utils/moderation';
@@ -165,11 +165,12 @@ export function Signup() {
       localStorage.getItem('pm_google_signup_pending') === 'true';
     const googleSignupPending = userProfile
       ? !userProfile.onboardingCompleted
-      : hasPendingFlag;
+      : Boolean(user);
 
     if (googleSignupPending) {
       // User just authenticated via Google and needs to complete Step 2 details
       setIsGoogleSignupProfile(true);
+      setStep('form');
       setWizardStep(2);
       const googleName =
         user.user_metadata?.full_name ||
@@ -365,14 +366,13 @@ export function Signup() {
           ? customBranch.trim()
           : selectedBranch.trim();
 
-        await updateUserProfile(user.uid, {
+        await completeUserOnboarding({
           displayName: cleanName,
           username: cleanUsername,
           college: college.trim(),
           course: finalCourse,
           yearOfStudy: yearOfStudy.trim(),
-          branch: finalBranch,
-          onboardingCompleted: true
+          branch: finalBranch
         });
 
         if (enteredRef) {
@@ -496,7 +496,7 @@ export function Signup() {
       const target = sessionStorage.getItem('pm_auth_redirect') || localStorage.getItem('pm_auth_redirect') || redirect || '/';
       sessionStorage.removeItem('pm_auth_redirect');
       localStorage.removeItem('pm_auth_redirect');
-      navigate(target, { replace: true });
+      navigate(safeRedirectUrl(target, '/'), { replace: true });
     } catch (err: any) {
       const msg = err?.message || '';
       if (msg.toLowerCase().includes('expired')) {

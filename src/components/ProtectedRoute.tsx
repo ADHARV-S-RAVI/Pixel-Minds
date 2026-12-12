@@ -20,6 +20,10 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirectUrl)}&msg=${encodeURIComponent('Please sign up or log in to continue.')}`} state={{ from: location }} replace />;
   }
 
+  if (!userProfile || !userProfile.onboardingCompleted) {
+    return <Navigate to="/signup" state={{ from: location }} replace />;
+  }
+
   // Handle suspended user account (checks both status field and boolean flag)
   if (userProfile?.status === 'suspended' || userProfile?.is_suspended === true) {
     return (

@@ -101,14 +101,16 @@ export default async function handler(req: any, res: any) {
       process.env.SUPABASE_ANON_KEY ||
       process.env.VITE_SUPABASE_ANON_KEY ||
       process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    // Supabase now supports both legacy service-role JWTs and the newer secret keys.
+    const supabaseServiceKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
       return res.status(500).json({
         success: false,
         code: "SERVER_CONFIG_MISSING",
         error:
-          "Server security configuration missing: SUPABASE_SERVICE_ROLE_KEY is required.",
+          "Server security configuration missing: SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is required.",
       });
     }
 

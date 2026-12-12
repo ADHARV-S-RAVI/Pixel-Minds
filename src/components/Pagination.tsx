@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from './Icons';
+import { getPageCount, normalizePage } from '../utils/pagination';
 
 export interface PaginationProps {
   currentPage: number;
@@ -44,14 +45,21 @@ export const Pagination: React.FC<PaginationProps> = ({
   onPageChange,
   className = '',
 }) => {
-  if (totalPages <= 1) return null;
+  const countFromItems = getPageCount(totalItems, pageSize);
+  const effectiveTotalPages = totalPages === countFromItems ? totalPages : countFromItems;
+  const safePage = normalizePage(currentPage, totalItems, pageSize);
+  useEffect(() => {
+    if (currentPage !== safePage) onPageChange(safePage);
+  }, [currentPage, safePage, onPageChange]);
 
-  const startItem = (currentPage - 1) * pageSize + 1;
-  const endItem = Math.min(currentPage * pageSize, totalItems);
-  const pages = getPageNumbers(currentPage, totalPages);
+  if (effectiveTotalPages <= 1) return null;
+
+  const startItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endItem = Math.min(safePage * pageSize, totalItems);
+  const pages = getPageNumbers(safePage, effectiveTotalPages);
 
   const handleChange = (page: number) => {
-    if (page < 1 || page > totalPages || page === currentPage) return;
+    if (page < 1 || page > effectiveTotalPages || page === safePage) return;
     onPageChange(page);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -70,8 +78,8 @@ export const Pagination: React.FC<PaginationProps> = ({
       <nav aria-label="Pagination" className="flex items-center gap-1">
         <button
           type="button"
-          onClick={() => handleChange(currentPage - 1)}
-          disabled={currentPage <= 1}
+          onClick={() => handleChange(safePage - 1)}
+          disabled={safePage <= 1}
           aria-label="Previous page"
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >
@@ -93,9 +101,9 @@ export const Pagination: React.FC<PaginationProps> = ({
                 key={p}
                 type="button"
                 onClick={() => handleChange(p)}
-                aria-current={p === currentPage ? 'page' : undefined}
+                aria-current={p === safePage ? 'page' : undefined}
                 className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-medium tabular-nums transition-colors ${
-                  p === currentPage
+                  p === safePage
                     ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400 ring-1 ring-sky-500/30 dark:ring-sky-400/30'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                 }`}
@@ -108,8 +116,8 @@ export const Pagination: React.FC<PaginationProps> = ({
 
         <button
           type="button"
-          onClick={() => handleChange(currentPage + 1)}
-          disabled={currentPage >= totalPages}
+          onClick={() => handleChange(safePage + 1)}
+          disabled={safePage >= effectiveTotalPages}
           aria-label="Next page"
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 disabled:opacity-40 disabled:pointer-events-none transition-colors"
         >

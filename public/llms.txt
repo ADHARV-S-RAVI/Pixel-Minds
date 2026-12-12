@@ -1,18 +1,36 @@
 # Pixel Minds
 
-> Pixel Minds is a community and discovery platform for students, engineers, and builders to find verified hackathons, internships, fellowships, and tech opportunities.
+> Pixel Minds is a student and builder platform for discovering moderated technology opportunities and participating in a community. The canonical website is https://pixel-minds.tech/.
 
-## Public Pages
-- [Home](https://pixel-minds.tech/): Main landing page and overview of Pixel Minds.
-- [Explore](https://pixel-minds.tech/explore): Browse curated opportunity categories.
-- [Opportunities](https://pixel-minds.tech/opportunities): Search and filter verified hackathons, internships, and competitions.
-- [Community Feed](https://pixel-minds.tech/feed): Community posts, updates, and teammate discovery.
-- [Leaderboard](https://pixel-minds.tech/leaderboard): Top contributors and Pixel rankings.
-- [FAQ](https://pixel-minds.tech/faq): Frequently asked questions about Pixel Minds and Pixels.
-- [Support](https://pixel-minds.tech/support): Help and support resources.
-- [Privacy Policy](https://pixel-minds.tech/privacy-policy): Privacy policy and data handling.
-- [Terms of Service](https://pixel-minds.tech/terms): Terms governing platform use.
+## What the platform does
 
-## Crawl & Indexing
-- Sitemap: https://pixel-minds.tech/sitemap.xml
-- Robots: https://pixel-minds.tech/robots.txt
+- **Opportunities** is the searchable catalogue of published hackathons, internships, fellowships, competitions, workshops, scholarships, and related technology programs. Listings include organizer, eligibility, deadline, format, and an application link when available.
+- **Explore** is a personalized, swipeable selection of opportunities. It recommends a subset; it is not the complete catalogue. Use Opportunities for full search and filters.
+- **Community Feed** contains member-authored posts and discussions. User posts are not the same as the opportunity verification process.
+- **Submit an Opportunity** accepts listings for moderator review. A submission is not public until approved. Pixel rewards for submissions are issued after verification, as described in the FAQ.
+- **Pixels** are platform participation points shown on member profiles and the leaderboard. Referral and contribution rewards are governed by the platform rules and FAQ.
+
+## Opportunity verification
+
+Before a submitted listing is published as verified, moderators review the organizer, application link, eligibility information, and stated prizes or stipends. Applicants should confirm final requirements and dates on the organizer's own website.
+
+## Public pages
+
+- [Home](https://pixel-minds.tech/): Platform overview and entry points.
+- [Explore](https://pixel-minds.tech/explore): Personalized opportunity story stack.
+- [Opportunities](https://pixel-minds.tech/opportunities): Complete searchable and filterable catalogue.
+- [Community Feed](https://pixel-minds.tech/feed): Member posts and discussions.
+- [Leaderboard](https://pixel-minds.tech/leaderboard): Participation point rankings.
+- [FAQ](https://pixel-minds.tech/faq): Verification, Pixels, referrals, and platform guidance.
+- [Help & Support](https://pixel-minds.tech/support): Account and platform assistance.
+- [Privacy Policy](https://pixel-minds.tech/privacy-policy): Data handling information.
+- [Terms of Service](https://pixel-minds.tech/terms): Platform rules.
+
+## Private and account pages
+
+Login, signup, profile editing, settings, applications, bookmarks, notifications, submission forms, and administration pages are intentionally excluded from public search indexing. Member profile pages can be viewed publicly when linked; editing them requires an account. Account registration can use email verification or Google OAuth; new Google accounts must complete the signup profile wizard before using protected features.
+
+## Machine-readable discovery
+
+- [Sitemap](https://pixel-minds.tech/sitemap.xml)
+- [Crawler rules](https://pixel-minds.tech/robots.txt)

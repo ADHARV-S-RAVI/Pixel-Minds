@@ -23,7 +23,7 @@ export function Login() {
   // Automatically redirect if user is already authenticated
   useEffect(() => {
     if (!authLoading && currentUser) {
-      if (userProfile && !userProfile.onboardingCompleted) {
+      if (!userProfile || !userProfile.onboardingCompleted) {
         sessionStorage.setItem('pm_google_signup_pending', 'true');
         localStorage.setItem('pm_google_signup_pending', 'true');
         navigate('/signup', { replace: true });
@@ -75,7 +75,9 @@ export function Login() {
       const target = redirect || '/';
       sessionStorage.setItem('pm_auth_redirect', target);
       localStorage.setItem('pm_auth_redirect', target);
-      await loginWithGoogle(target);
+      // Return through the signup wizard so it can route by the authoritative profile state:
+      // incomplete/new Google accounts complete registration, existing accounts continue to target.
+      await loginWithGoogle(target, '/signup');
       // OAuth redirects browser to Google; do not navigate client-side
     } catch {
       setError('Unable to sign in with Google. Please try again.');

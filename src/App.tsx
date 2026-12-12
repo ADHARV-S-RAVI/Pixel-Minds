@@ -47,14 +47,8 @@ export default function App() {
   useEffect(() => {
     if (authLoading || !user) return;
 
-    const isGoogleSignupPending =
-      sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
-      localStorage.getItem('pm_google_signup_pending') === 'true';
-
-    // Prefer persisted DB onboarding state once profile is loaded
-    const needsOnboarding = userProfile
-      ? !userProfile.onboardingCompleted
-      : isGoogleSignupPending;
+    // Fail closed if the authoritative profile is missing or incomplete.
+    const needsOnboarding = !userProfile || !userProfile.onboardingCompleted;
 
     if (needsOnboarding) {
       if (location.pathname !== '/signup') {
@@ -63,7 +57,7 @@ export default function App() {
       return;
     }
 
-    if (isGoogleSignupPending) {
+    if (sessionStorage.getItem('pm_google_signup_pending') === 'true' || localStorage.getItem('pm_google_signup_pending') === 'true') {
       sessionStorage.removeItem('pm_google_signup_pending');
       localStorage.removeItem('pm_google_signup_pending');
     }
@@ -128,7 +122,7 @@ export default function App() {
   return (
     <ErrorBoundary resetKey={location.pathname}>
       <RouteSeoSync />
-      <Analytics />
+      {!import.meta.env.DEV && <Analytics />}
       <ReferralOnboardingModal />
       <PixelClickEffect />
       <Suspense fallback={<RouteFallback />}>

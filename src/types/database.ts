@@ -993,6 +993,17 @@ export type Database = {
       };
     };
     Functions: {
+      complete_profile_onboarding: {
+        Args: {
+          p_full_name: string;
+          p_username: string;
+          p_college: string;
+          p_course: string;
+          p_year_of_study: string;
+          p_branch?: string | null;
+        };
+        Returns: undefined;
+      };
       claim_referral_code: {
         Args: {
           p_referral_code: string;

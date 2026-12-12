@@ -13,7 +13,6 @@ const isTestRunner = Boolean(
   procEnv.npm_lifecycle_event?.includes('test') ||
   (proc?.argv && Array.isArray(proc.argv) && proc.argv.some((arg: string) => typeof arg === 'string' && arg.includes('test')))
 );
-
 if (!supabaseUrl || !supabaseAnonKey) {
   if (!isTestRunner) {
     const missing = [
@@ -41,11 +40,3 @@ export const supabase = createClient<Database>(
     }
   }
 );
-
-if (env.DEV) {
-  console.log('[Supabase Client Ready]', {
-    url: supabaseUrl ? supabaseUrl.replace(/^(https:\/\/[^.]+).*/, '$1.supabase.co') : 'MISSING',
-    hasKey: !!supabaseAnonKey,
-    keyPrefix: supabaseAnonKey ? supabaseAnonKey.substring(0, 15) + '...' : 'MISSING'
-  });
-}

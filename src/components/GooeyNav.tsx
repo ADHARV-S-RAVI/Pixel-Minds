@@ -11,6 +11,7 @@ import {
   Bookmark,
   FileText,
   CircleHelp,
+  Settings as SettingsIcon,
 } from '@/components/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import './GooeyNav.css';
@@ -243,6 +244,7 @@ const SECONDARY_ITEMS: NavItemDef[] = [
 
 const SUPPORT_ITEMS: NavItemDef[] = [
   { to: '/faq', label: 'Help & Support', icon: CircleHelp, exact: false },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon, exact: false },
 ];
 
 function getSidebarActiveIndex(items: NavItemDef[], pathname: string, search: string): number {
