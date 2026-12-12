@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { Eye, EyeOff, Info, ArrowRight } from '@/components/Icons';
 import { useAuth } from '../contexts/AuthContext';
+import { isRecentlyCreatedAccount } from '../utils/account';
 import { safeRedirectUrl } from '../utils/text';
 import { PixelMark } from '../components/PixelMark';
 
@@ -23,7 +24,7 @@ export function Login() {
   // Automatically redirect if user is already authenticated
   useEffect(() => {
     if (!authLoading && currentUser) {
-      if (!userProfile || !userProfile.onboardingCompleted) {
+      if (userProfile?.onboardingCompleted === false || (!userProfile && isRecentlyCreatedAccount(currentUser))) {
         sessionStorage.setItem('pm_google_signup_pending', 'true');
         localStorage.setItem('pm_google_signup_pending', 'true');
         navigate('/signup', { replace: true });

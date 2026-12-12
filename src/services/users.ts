@@ -351,7 +351,13 @@ export const completeUserOnboarding = async (data: {
     p_year_of_study: data.yearOfStudy.trim(),
     p_branch: data.branch.trim() || null
   });
-  if (error) throw error;
+  if (error) {
+    const message = error.message || '';
+    if (/complete_profile_onboarding|schema cache|could not find the function/i.test(message)) {
+      throw new Error('The account setup database update is not active yet. Apply the latest Supabase migration (20261212130000_repair_profile_onboarding_rpc.sql), then reload the schema cache and try again.');
+    }
+    throw error;
+  }
 };
 
 /**

@@ -12,6 +12,7 @@ import { useAuth } from './contexts/AuthContext';
 import { reactivateOwnAccount } from './services/users';
 import { safeRedirectUrl } from './utils/text';
 import { RouteSeoSync } from './components/SeoManager';
+import { isRecentlyCreatedAccount } from './utils/account';
 
 // Route Code-Splitting for secondary & heavy pages (GSAP, Auth Forms, Settings, Admin Login)
 const Explore = lazy(() => import('./pages/Explore').then(m => ({ default: m.Explore })));
@@ -48,7 +49,7 @@ export default function App() {
     if (authLoading || !user) return;
 
     // Fail closed if the authoritative profile is missing or incomplete.
-    const needsOnboarding = !userProfile || !userProfile.onboardingCompleted;
+    const needsOnboarding = userProfile?.onboardingCompleted === false || (!userProfile && isRecentlyCreatedAccount(user));
 
     if (needsOnboarding) {
       if (location.pathname !== '/signup') {

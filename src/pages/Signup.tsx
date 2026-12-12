@@ -20,6 +20,7 @@ import { checkUsernameAvailable, completeUserOnboarding } from '../services/user
 import { COURSE_OPTIONS, getBranchesForCourse } from '../data/academicOptions';
 import { safeRedirectUrl } from '../utils/text';
 import { validateFullName, validateUsername } from '../utils/moderation';
+import { isRecentlyCreatedAccount } from '../utils/account';
 
 export function Signup() {
   // Wizard navigation: step 1 (Account: Email & Password), step 2 (Profile & Academic Details), or 'otp'
@@ -164,8 +165,8 @@ export function Signup() {
       sessionStorage.getItem('pm_google_signup_pending') === 'true' ||
       localStorage.getItem('pm_google_signup_pending') === 'true';
     const googleSignupPending = userProfile
-      ? !userProfile.onboardingCompleted
-      : Boolean(user);
+      ? userProfile.onboardingCompleted === false
+      : hasPendingFlag && isRecentlyCreatedAccount(user);
 
     if (googleSignupPending) {
       // User just authenticated via Google and needs to complete Step 2 details
@@ -1102,16 +1103,17 @@ export function Signup() {
                     )}
                   </div>
 
-                  {/* Collapsible Referral Section */}
-                  <div className="pt-2 border-t border-slate-300/60 dark:border-white/10">
+                  {/* Keep the optional referral dropdown directly after Academic Details. */}
+                  <div data-section="referral-code" className="rounded-2xl border border-blue-200/70 bg-blue-50/60 px-3.5 py-2 dark:border-sky-400/15 dark:bg-sky-400/[0.04]">
                     <button
                       type="button"
                       onClick={() => setShowReferralSection(!showReferralSection)}
+                      aria-expanded={showReferralSection}
                       className="w-full flex items-center justify-between py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-1.5">
                         <Tag size={13} className="text-blue-500 dark:text-sky-400" />
-                        <span>Have a referral code?</span>
+                        <span>Referral code <span className="font-normal text-slate-400">(optional)</span></span>
                       </div>
                       <ChevronDown
                         size={14}
@@ -1120,7 +1122,7 @@ export function Signup() {
                     </button>
 
                     {showReferralSection && (
-                      <div className="mt-2 p-3.5 rounded-2xl pm-glass-card space-y-2">
+                      <div className="mt-2 rounded-xl border border-blue-200/70 bg-white/60 p-3.5 space-y-2 dark:border-sky-400/15 dark:bg-slate-950/20">
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Reward the friend who invited you (+25 Pixels).
                         </p>

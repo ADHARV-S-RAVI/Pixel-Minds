@@ -7,6 +7,7 @@ import { recordReferralSignup } from '../services/referrals';
 import { notifyPixelChange } from '../services/notifications';
 import { getAuthRedirectUrl } from '../utils/authRedirect';
 import { validateFullName, validateUsername } from '../utils/moderation';
+import { isRecentlyCreatedAccount } from '../utils/account';
 
 // User interface bridging Supabase Auth User with legacy uid/id properties
 export interface AuthUser extends SupabaseAuthUser {
@@ -143,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Helper to automatically attribute referral code if available
   const handleReferralAttribution = async (uid: string, authUser?: SupabaseAuthUser) => {
     if (typeof window === 'undefined') return;
+    if (!isRecentlyCreatedAccount(authUser)) return;
     try {
       const onboardedKey = `pm_ref_onboarded_${uid}`;
       const hasOnboarded = localStorage.getItem(onboardedKey) === 'true' || (authUser as any)?.user_metadata?.referral_onboarded;
@@ -210,7 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Fallback: If DB trigger hasn't populated profile yet, attempt safe non-overwriting creation
-      if (authUser) {
+      if (authUser && isRecentlyCreatedAccount(authUser)) {
         try {
           const rawName = extraDetails?.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || '';
           const safeName = rawName && validateFullName(rawName).valid ? rawName.trim() : 'Pixel Builder';
