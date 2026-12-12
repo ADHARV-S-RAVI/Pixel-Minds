@@ -353,6 +353,9 @@ export const completeUserOnboarding = async (data: {
   });
   if (error) {
     const message = error.message || '';
+    if (/college, course, and year of study are required/i.test(message)) {
+      throw new Error('Supabase still has the old onboarding function. Apply migration 20261212150000_fix_optional_academic_onboarding.sql, then retry.');
+    }
     if (/complete_profile_onboarding|schema cache|could not find the function/i.test(message)) {
       throw new Error('The account setup database update is not active yet. Apply the latest Supabase migration (20261212130000_repair_profile_onboarding_rpc.sql), then reload the schema cache and try again.');
     }

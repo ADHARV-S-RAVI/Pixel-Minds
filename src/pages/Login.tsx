@@ -21,6 +21,14 @@ export function Login() {
   const redirect = safeRedirectUrl(rawRedirect, '/');
   const infoMsg = searchParams.get('msg') || ((rawRedirect) ? 'Please sign up or log in to continue.' : '');
 
+  useEffect(() => {
+    const oauthError = sessionStorage.getItem('pm_oauth_error');
+    if (oauthError) {
+      setError(oauthError);
+      sessionStorage.removeItem('pm_oauth_error');
+    }
+  }, []);
+
   // Automatically redirect if user is already authenticated
   useEffect(() => {
     if (!authLoading && currentUser) {
