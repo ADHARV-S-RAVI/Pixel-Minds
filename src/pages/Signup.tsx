@@ -55,7 +55,7 @@ export function Signup() {
   const [customBranch, setCustomBranch] = useState('');
 
   // Referral Code (Collapsible & optional)
-  const [showReferralSection, setShowReferralSection] = useState(false);
+  const [showReferralSection, setShowReferralSection] = useState(true);
   const [referralCode, setReferralCode] = useState('');
   const [referralStatus, setReferralStatus] = useState<{
     checked: boolean;

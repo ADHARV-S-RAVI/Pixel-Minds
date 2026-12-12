@@ -86,9 +86,6 @@ BEGIN
   IF v_username !~ '^[a-z0-9_]{3,20}$' THEN
     RAISE EXCEPTION 'Username must be 3 to 20 letters, numbers, or underscores.' USING ERRCODE = '22023';
   END IF;
-  IF v_college = '' OR v_course = '' OR v_year = '' THEN
-    RAISE EXCEPTION 'College, course, and year of study are required.' USING ERRCODE = '22023';
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_user_id) THEN
     RAISE EXCEPTION 'Profile is not ready yet. Please retry.' USING ERRCODE = 'P0002';
   END IF;
