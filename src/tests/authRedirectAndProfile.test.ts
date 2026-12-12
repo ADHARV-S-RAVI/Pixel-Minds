@@ -7,18 +7,18 @@ import {
 } from '../utils/authRedirect';
 
 describe('Auth Redirect & Canonical Domain Resolution', () => {
-  it('returns canonical production origin for pixel-minds.tech and www.pixel-minds.tech', () => {
+  it('preserves the active official-domain origin so PKCE storage stays same-origin', () => {
     assert.strictEqual(
       getCanonicalOrigin({ hostname: 'pixel-minds.tech', origin: 'https://pixel-minds.tech' }),
-      CANONICAL_PRODUCTION_ORIGIN
+      'https://pixel-minds.tech'
     );
     assert.strictEqual(
       getCanonicalOrigin({ hostname: 'www.pixel-minds.tech', origin: 'https://www.pixel-minds.tech' }),
-      CANONICAL_PRODUCTION_ORIGIN
+      'https://www.pixel-minds.tech'
     );
     assert.strictEqual(
       getAuthRedirectUrl('/', { hostname: 'www.pixel-minds.tech', origin: 'https://www.pixel-minds.tech' }),
-      'https://pixel-minds.tech/'
+      'https://www.pixel-minds.tech/'
     );
     assert.strictEqual(
       getAuthRedirectUrl('reset-password', { hostname: 'pixel-minds.tech', origin: 'https://pixel-minds.tech' }),
@@ -47,18 +47,28 @@ describe('Auth Redirect & Canonical Domain Resolution', () => {
     );
   });
 
-  it('falls back to https://pixel-minds.tech when window.location is unavailable', () => {
-    assert.strictEqual(getCanonicalOrigin(null), 'https://pixel-minds.tech');
-    assert.strictEqual(getAuthRedirectUrl('/', null), 'https://pixel-minds.tech/');
+  it('keeps the Vercel preview origin even when VITE_SITE_URL points to production', () => {
+    assert.strictEqual(
+      getAuthRedirectUrl('/', {
+        hostname: 'pixel-minds-git-auth-fix.vercel.app',
+        origin: 'https://pixel-minds-git-auth-fix.vercel.app'
+      }, 'https://pixelminds.tech'),
+      'https://pixel-minds-git-auth-fix.vercel.app/'
+    );
   });
 
-  it('always resolves to canonical origin on pixel-minds.tech even if VITE_SITE_URL has an incorrect Vercel URL', () => {
+  it('falls back to the configured canonical domain when window.location is unavailable', () => {
+    assert.strictEqual(getCanonicalOrigin(null), CANONICAL_PRODUCTION_ORIGIN);
+    assert.strictEqual(getAuthRedirectUrl('/', null), `${CANONICAL_PRODUCTION_ORIGIN}/`);
+  });
+
+  it('preserves an official active origin even when VITE_SITE_URL points elsewhere', () => {
     assert.strictEqual(
       getCanonicalOrigin(
         { hostname: 'pixel-minds.tech', origin: 'https://pixel-minds.tech' },
         'https://pixelmindss.vercel.app'
       ),
-      CANONICAL_PRODUCTION_ORIGIN
+      'https://pixel-minds.tech'
     );
     assert.strictEqual(
       getAuthRedirectUrl(
@@ -66,7 +76,7 @@ describe('Auth Redirect & Canonical Domain Resolution', () => {
         { hostname: 'www.pixel-minds.tech', origin: 'https://www.pixel-minds.tech' },
         'https://pixelmindss.vercel.app'
       ),
-      'https://pixel-minds.tech/'
+      'https://www.pixel-minds.tech/'
     );
   });
 });

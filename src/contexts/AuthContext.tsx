@@ -90,6 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentUserRef = useRef<AuthUser | null>(null);
   const userDataRef = useRef<User | null>(null);
   const inFlightProfileLoadsRef = useRef<Map<string, Promise<User | null>>>(new Map());
+  const oauthStartInFlightRef = useRef(false);
   const syncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -280,6 +281,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (hasError && !window.location.pathname.includes('reset-password')) {
           const errorDesc = url.searchParams.get('error_description') || url.searchParams.get('error') || 'Authentication failed or was cancelled.';
           console.warn('[AuthContext] OAuth error in URL:', errorDesc);
+          try {
+            sessionStorage.setItem(
+              'pm_oauth_error',
+              /state not found|expired/i.test(errorDesc)
+                ? 'Google sign-in expired before it completed. Start Google sign-in again in this tab.'
+                : errorDesc
+            );
+          } catch {
+            // Error display is best-effort when browser storage is unavailable.
+          }
           clearOAuthInProgressFlag();
           url.searchParams.delete('error');
           url.searchParams.delete('error_code');
@@ -469,6 +480,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loginWithGoogle = async (targetRedirect?: string, callbackPath = '/') => {
+    if (oauthStartInFlightRef.current) return;
+    oauthStartInFlightRef.current = true;
     if (targetRedirect) {
       sessionStorage.setItem('pm_auth_redirect', targetRedirect);
       localStorage.setItem('pm_auth_redirect', targetRedirect);
@@ -476,14 +489,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setOAuthInProgressFlag();
 
     const redirectUrl = getAuthRedirectUrl(callbackPath);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectUrl,
-        queryParams: { prompt: 'select_account' }
-      }
-    });
-    if (error) {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+          queryParams: { prompt: 'select_account' }
+        }
+      });
+      if (error) throw error;
+      // The full-page redirect normally unloads this page; release the guard if it does not.
+      window.setTimeout(() => { oauthStartInFlightRef.current = false; }, 5000);
+    } catch (error) {
+      oauthStartInFlightRef.current = false;
       clearOAuthInProgressFlag();
       throw error;
     }

@@ -98,6 +98,14 @@ export function Signup() {
   const redirect = safeRedirectUrl(rawRedirect, '/');
   const infoMsg = searchParams.get('msg') || ((rawRedirect) ? 'Please sign up or log in to continue.' : '');
 
+  useEffect(() => {
+    const oauthError = sessionStorage.getItem('pm_oauth_error');
+    if (oauthError) {
+      setError(oauthError);
+      sessionStorage.removeItem('pm_oauth_error');
+    }
+  }, []);
+
   // Cooldown countdown timer for resend OTP
   useEffect(() => {
     if (resendCooldown <= 0) return;

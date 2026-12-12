@@ -8,7 +8,7 @@ export interface OriginLocationLike {
 /**
  * Resolves the canonical origin for auth callbacks and links:
  * - Localhost / 127.0.0.1: preserves local dev origin
- * - Official domains (pixelminds.tech / www.pixelminds.tech / pixel-minds.tech / www.pixel-minds.tech): preserves the user's current origin so PKCE session exchange stays strictly same-origin
+ * - Official domains and Vercel previews: preserves the user's current origin so PKCE storage stays same-origin
  * - Vercel preview deployments (*.vercel.app): preserves preview origin so PKCE stays same-origin
  * - Fallback / SSR: returns https://pixelminds.tech
  */
@@ -34,9 +34,14 @@ export function getCanonicalOrigin(
     return origin;
   }
 
-  // 3. If an explicit site URL is configured and we are not on official custom domain, respect it
+  // 3. Preview callbacks must stay on the exact origin holding the PKCE verifier.
+  if (hostname.endsWith('.vercel.app')) {
+    return origin;
+  }
+
+  // 4. Use VITE_SITE_URL only when no browser origin is available (SSR).
   const configured = configuredSiteUrl?.trim().replace(/\/+$/, '');
-  if (configured) {
+  if (configured && (!origin || origin === 'null')) {
     return configured;
   }
 
@@ -45,11 +50,7 @@ export function getCanonicalOrigin(
     return CANONICAL_PRODUCTION_ORIGIN;
   }
 
-  // 5. Vercel preview branch deployments (*.vercel.app)
-  if (hostname.endsWith('.vercel.app')) {
-    return origin;
-  }
-
+  // Preserve the active origin for PKCE storage on custom and preview domains.
   return origin;
 }
 
