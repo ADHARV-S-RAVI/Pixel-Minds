@@ -3,6 +3,9 @@ BEGIN;
 -- Treat every profile that exists when this rollout is applied as an already
 -- registered account. Newly created profiles get FALSE from the default/trigger.
 ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE public.profiles
   ALTER COLUMN onboarding_completed SET DEFAULT FALSE;
 
 UPDATE public.profiles
