@@ -41,7 +41,7 @@ CREATE POLICY "Users can read own applications"
   ON public.user_applications
   FOR SELECT
   TO authenticated
-  USING (auth.uid() = user_id OR (SELECT public.is_admin()));
+  USING (auth.uid() = user_id OR public.is_admin());
 
 DROP POLICY IF EXISTS "Users can insert own applications" ON public.user_applications;
 CREATE POLICY "Users can insert own applications"
@@ -55,14 +55,14 @@ CREATE POLICY "Users can update own applications"
   ON public.user_applications
   FOR UPDATE
   TO authenticated
-  USING (auth.uid() = user_id OR (SELECT public.is_admin()));
+  USING (auth.uid() = user_id OR public.is_admin());
 
 DROP POLICY IF EXISTS "Admins can delete applications" ON public.user_applications;
 CREATE POLICY "Admins can delete applications"
   ON public.user_applications
   FOR DELETE
   TO authenticated
-  USING (SELECT public.is_admin());
+  USING (public.is_admin());
 
 
 -- 3. Reports & Moderation Table
@@ -106,7 +106,7 @@ CREATE POLICY "Users can view own reports"
   ON public.reports
   FOR SELECT
   TO authenticated
-  USING (auth.uid() = reporter_id OR (SELECT public.is_admin()));
+  USING (auth.uid() = reporter_id OR public.is_admin());
 
 -- Admins can update/resolve reports
 DROP POLICY IF EXISTS "Admins can update reports" ON public.reports;
@@ -114,7 +114,7 @@ CREATE POLICY "Admins can update reports"
   ON public.reports
   FOR UPDATE
   TO authenticated
-  USING (SELECT public.is_admin());
+  USING (public.is_admin());
 
 -- Admins can delete reports
 DROP POLICY IF EXISTS "Admins can delete reports" ON public.reports;
@@ -122,5 +122,5 @@ CREATE POLICY "Admins can delete reports"
   ON public.reports
   FOR DELETE
   TO authenticated
-  USING (SELECT public.is_admin());
+  USING (public.is_admin());
 
