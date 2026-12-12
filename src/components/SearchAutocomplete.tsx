@@ -152,7 +152,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
       results.push({
         type: 'person',
         title: p.displayName,
-        subtitle: `${p.role === 'admin' ? 'Admin' : 'Member'} ${p.bio ? '· ' + p.bio : ''}`,
+        subtitle: [p.username ? `@${p.username}` : (p.role === 'admin' ? 'Admin' : 'Member'), p.bio].filter(Boolean).join(' · '),
         link: `/profile?uid=${p.id}&name=${encodeURIComponent(p.displayName)}`
       });
     });

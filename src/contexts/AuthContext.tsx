@@ -7,6 +7,7 @@ import { recordReferralSignup } from '../services/referrals';
 import { notifyPixelChange } from '../services/notifications';
 import { getAuthRedirectUrl } from '../utils/authRedirect';
 import { validateFullName, validateUsername } from '../utils/moderation';
+import { isRecentlyCreatedAccount } from '../utils/account';
 
 // User interface bridging Supabase Auth User with legacy uid/id properties
 export interface AuthUser extends SupabaseAuthUser {
@@ -75,6 +76,10 @@ const AuthContext = createContext<AuthContextType>({
   incrementPixels: (_delta: number, _actionName?: string, _reasonText?: string, _idempotencyKey?: string) => {},
 });
 
+const OAUTH_IN_PROGRESS_KEY = 'pm_oauth_in_progress';
+const OAUTH_STARTED_AT_KEY = 'pm_oauth_started_at';
+const OAUTH_FLAG_MAX_AGE_MS = 2 * 60 * 1000;
+
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -99,7 +104,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (typeof window === 'undefined') return;
     try {
       sessionStorage.setItem('pm_oauth_in_progress', 'true');
+      sessionStorage.setItem('pm_oauth_started_at', String(Date.now()));
       localStorage.removeItem('pm_oauth_in_progress');
+      localStorage.removeItem('pm_oauth_started_at');
     } catch {
       // Ignore storage access errors
     }
@@ -109,7 +116,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (typeof window === 'undefined') return;
     try {
       sessionStorage.removeItem('pm_oauth_in_progress');
+      sessionStorage.removeItem('pm_oauth_started_at');
       localStorage.removeItem('pm_oauth_in_progress');
+      localStorage.removeItem('pm_oauth_started_at');
     } catch {
       // Ignore storage access errors
     }
@@ -135,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Helper to automatically attribute referral code if available
   const handleReferralAttribution = async (uid: string, authUser?: SupabaseAuthUser) => {
     if (typeof window === 'undefined') return;
+    if (!isRecentlyCreatedAccount(authUser)) return;
     try {
       const onboardedKey = `pm_ref_onboarded_${uid}`;
       const hasOnboarded = localStorage.getItem(onboardedKey) === 'true' || (authUser as any)?.user_metadata?.referral_onboarded;
@@ -186,16 +196,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               profile.displayName = 'Pixel Builder';
               profileUpdates.displayName = 'Pixel Builder';
             }
-            // If profile exists but username is missing, assign or auto-generate fallback without modal
-            if (!profile.username) {
-              const rawDesired = (extraDetails?.username || authUser?.user_metadata?.username || '').toLowerCase().trim();
-              const desired = rawDesired && validateUsername(rawDesired).valid ? rawDesired : '';
-              const u = desired || (await generateUniqueUsername(authUser?.email, profile.displayName));
-              if (u) {
-                profileUpdates.username = u;
-                profile.username = u;
-              }
-            }
             if (Object.keys(profileUpdates).length > 0) {
               await updateUserProfile(uid, profileUpdates).catch(() => {});
             }
@@ -212,7 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Fallback: If DB trigger hasn't populated profile yet, attempt safe non-overwriting creation
-      if (authUser) {
+      if (authUser && isRecentlyCreatedAccount(authUser)) {
         try {
           const rawName = extraDetails?.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || '';
           const safeName = rawName && validateFullName(rawName).valid ? rawName.trim() : 'Pixel Builder';
@@ -229,7 +229,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             course: extraDetails?.course || authUser.user_metadata?.course,
             yearOfStudy: extraDetails?.yearOfStudy || authUser.user_metadata?.year_of_study,
             branch: extraDetails?.branch || authUser.user_metadata?.branch,
-            onboardingCompleted: Boolean(extraDetails?.name || authUser.user_metadata?.onboarding_completed)
+            onboardingCompleted: false
           });
           await handleReferralAttribution(uid, authUser);
           return profile;
@@ -257,6 +257,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let isMounted = true;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+    let recoverOAuthSession: (() => void) | null = null;
 
     // Check if an OAuth exchange or callback is actively in progress
     const checkOAuthInProgress = () => {
@@ -267,8 +268,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const hasTokenInHash = url.hash.includes('access_token=');
 
         // Clean up any legacy localStorage flag from earlier builds so it cannot trap future sessions
-        localStorage.removeItem('pm_oauth_in_progress');
-        const storedOAuth = sessionStorage.getItem('pm_oauth_in_progress') === 'true';
+        localStorage.removeItem(OAUTH_IN_PROGRESS_KEY);
+        localStorage.removeItem(OAUTH_STARTED_AT_KEY);
+        const hasStoredFlag = sessionStorage.getItem(OAUTH_IN_PROGRESS_KEY) === 'true';
+        const startedAt = Number(sessionStorage.getItem(OAUTH_STARTED_AT_KEY));
+        const flagAge = Date.now() - startedAt;
+        const storedOAuth = hasStoredFlag && Number.isFinite(startedAt) && flagAge >= 0 && flagAge <= OAUTH_FLAG_MAX_AGE_MS;
+        if (hasStoredFlag && !storedOAuth) clearOAuthInProgressFlag();
 
         const hasError = url.searchParams.has('error') || url.hash.includes('error=');
         if (hasError && !window.location.pathname.includes('reset-password')) {
@@ -295,12 +301,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const armFallbackTimer = () => {
       if (fallbackTimer) return;
       fallbackTimer = setTimeout(() => {
-        if (isMounted) {
-          console.warn('[AuthContext] OAuth resolution safety timeout reached');
+        fallbackTimer = null;
+        if (!isMounted) return;
+        if (recoverOAuthSession) {
+          recoverOAuthSession();
+        } else {
           clearOAuthInProgressFlag();
           setLoading(false);
         }
-      }, 7000);
+      }, 15000);
     };
 
     const disarmFallbackTimer = () => {
@@ -393,6 +402,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
     };
 
+    recoverOAuthSession = () => {
+      void supabase.auth.getSession().then(({ data, error }) => {
+        if (!isMounted) return;
+        if (!error && data.session) {
+          enqueueSessionSync('INITIAL_SESSION', data.session);
+          return;
+        }
+        if (error) console.error('[AuthContext] Failed to recover OAuth session:', error.message);
+        else console.warn('[AuthContext] OAuth callback ended without an active session.');
+        clearOAuthInProgressFlag();
+        disarmFallbackTimer();
+        setCurrentUser(null);
+        setUserData(null);
+        setLoading(false);
+      }).catch((error) => {
+        if (!isMounted) return;
+        console.error('[AuthContext] Failed to recover OAuth session:', error);
+        clearOAuthInProgressFlag();
+        disarmFallbackTimer();
+        setCurrentUser(null);
+        setUserData(null);
+        setLoading(false);
+      });
+    };
+
     // 1. Listen to Supabase auth state changes (defer async work out of the synchronous callback)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
@@ -445,7 +479,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: redirectUrl
+        redirectTo: redirectUrl,
+        queryParams: { prompt: 'select_account' }
       }
     });
     if (error) {
@@ -469,10 +504,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const profile = await fetchProfileWithRetry(data.user.id, data.user);
       if (profile) {
-        if (!profile.onboardingCompleted) {
-          await updateUserProfile(data.user.id, { onboardingCompleted: true }).catch(() => {});
-          profile.onboardingCompleted = true;
-        }
         setUserData(profile);
       }
       const authUser = formatAuthUser(data.user);
@@ -508,7 +539,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           course: studentDetails?.course || '',
           year_of_study: studentDetails?.yearOfStudy || '',
           branch: studentDetails?.branch || '',
-          onboarding_completed: true
+          onboarding_completed: false
         }
       }
     });
@@ -544,22 +575,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
 
     if (data.user) {
+      const pendingProfile = await fetchProfileWithRetry(data.user.id, data.user);
+      if (!pendingProfile) throw new Error('Your profile is still being prepared. Please retry verification.');
       const cleanUsername = username ? username.toLowerCase().trim() : undefined;
-      const profile = await fetchProfileWithRetry(data.user.id, data.user, {
-        college: studentDetails?.college,
-        course: studentDetails?.course,
-        yearOfStudy: studentDetails?.yearOfStudy,
-        branch: studentDetails?.branch,
-        name: name || data.user.user_metadata?.full_name,
-        username: cleanUsername || data.user.user_metadata?.username
+      const { completeUserOnboarding } = await import('../services/users');
+      await completeUserOnboarding({
+        displayName: name || data.user.user_metadata?.full_name || data.user.user_metadata?.name || '',
+        username: cleanUsername || data.user.user_metadata?.username || '',
+        college: studentDetails?.college || '',
+        course: studentDetails?.course || '',
+        yearOfStudy: studentDetails?.yearOfStudy || '',
+        branch: studentDetails?.branch || ''
       });
-      if (profile) {
-        if (!profile.onboardingCompleted) {
-          await updateUserProfile(data.user.id, { onboardingCompleted: true }).catch(() => {});
-          profile.onboardingCompleted = true;
-        }
-        setUserData(profile);
-      }
+      const profile = await fetchProfileWithRetry(data.user.id, data.user);
+      if (!profile?.onboardingCompleted) throw new Error('Profile registration could not be confirmed. Please try again.');
+      setUserData(profile);
       const authUser = formatAuthUser(data.user);
       setCurrentUser(authUser);
     }
@@ -674,7 +704,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   deactivatedAt: updatedRow.deactivated_at || null,
                   bio: updatedRow.bio || '',
                   profileLinks: sanitizeProfileLinks(updatedRow.profile_links),
-                  onboardingCompleted: updatedRow.onboarding_completed !== false,
+                  onboardingCompleted: updatedRow.onboarding_completed === true,
                   opportunitiesShared: updatedRow.opportunities_shared ?? 0,
                   approvedSubmissions: updatedRow.approved_submissions ?? 0,
                   referrals: updatedRow.referrals ?? 0,
@@ -699,7 +729,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 photoURL: updatedRow.avatar_url ?? prev.photoURL,
                 bannerUrl: updatedRow.banner_url !== undefined ? (updatedRow.banner_url || '') : prev.bannerUrl,
                 profileLinks: updatedRow.profile_links !== undefined ? sanitizeProfileLinks(updatedRow.profile_links) : prev.profileLinks,
-                onboardingCompleted: updatedRow.onboarding_completed !== undefined ? updatedRow.onboarding_completed !== false : prev.onboardingCompleted,
+                onboardingCompleted: updatedRow.onboarding_completed !== undefined ? updatedRow.onboarding_completed === true : prev.onboardingCompleted,
                 status: updatedRow.is_suspended ? 'suspended' : 'active',
                 isDeactivated: updatedRow.is_deactivated !== undefined ? Boolean(updatedRow.is_deactivated) : prev.isDeactivated,
                 deactivatedAt: updatedRow.deactivated_at !== undefined ? (updatedRow.deactivated_at || null) : prev.deactivatedAt,

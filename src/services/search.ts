@@ -78,14 +78,20 @@ export const searchGlobal = async (
       rawPeople = fallback.data;
     }
 
-    const people = (rawPeople || []).map((p: any) => ({
-      id: p.id,
-      displayName: p.full_name?.trim() || (p.username ? `@${p.username}` : 'Pixel Member'),
-      username: p.username || undefined,
-      avatarUrl: p.avatar_url || undefined,
-      role: p.role || 'user',
-      bio: p.bio || undefined
-    }));
+    const people = (rawPeople || [])
+      .filter((p: any) => typeof p.id === 'string' && p.id.length > 0)
+      .map((p: any) => {
+        const fullName = p.full_name?.trim();
+        const hasRealName = fullName && fullName.toLowerCase() !== 'pixel builder';
+        return {
+          id: p.id,
+          displayName: (hasRealName ? fullName : undefined) || (p.username ? `@${p.username}` : 'Pixel Member'),
+          username: p.username || undefined,
+          avatarUrl: p.avatar_url || undefined,
+          role: p.role || 'user',
+          bio: p.bio || undefined
+        };
+      });
 
     const opportunities = (oppsRes.data || []).map((o: any) => ({
       id: o.id,

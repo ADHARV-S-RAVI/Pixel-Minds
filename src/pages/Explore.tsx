@@ -8,6 +8,7 @@ import { ClickStack, type ClickStackHandle } from '../components/ClickStack';
 import { AuthPromptModal } from '../components/AuthPromptModal';
 import { useApp } from '../store';
 import { useAuth } from '../contexts/AuthContext';
+import { rankRecommendations } from '../utils/recommendations';
 import { getPublishedOpportunities } from '../services/opportunities';
 import { VERIFIED_OPPORTUNITIES } from '../data/verifiedOpportunities';
 import { getCategoryMeta, grad } from '../utils/meta';
@@ -69,12 +70,13 @@ function PointerHandIcon({ className = '' }: { className?: string }) {
 
 export function Explore() {
   const { saved, toggle, share } = useApp();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const clickStackRef = useRef<ClickStackHandle>(null);
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   // Filters
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
@@ -108,6 +110,11 @@ export function Explore() {
     const handleResize = () => setIsMobileView(window.innerWidth < 1024);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   // Show gesture guide on first visit (persists until user completes gesture or clicks "Next" / "Got it")
@@ -209,7 +216,18 @@ export function Explore() {
     async function loadData() {
       setLoading(true);
       try {
-        const { opportunities: supabaseOpps } = await getPublishedOpportunities(undefined, 100);
+        const savedOpportunityIds = saved.filter((id) => !id.startsWith('p'));
+        const savedPageRequest = savedOpportunityIds.length > 0
+          ? getPublishedOpportunities(undefined, 100, undefined, undefined, { savedIds: savedOpportunityIds })
+          : Promise.resolve({ opportunities: [] as Opportunity[] });
+        const [freshPage, urgentPage, savedPage] = await Promise.all([
+          getPublishedOpportunities(undefined, 100, undefined, undefined, { sortBy: 'newest' }),
+          getPublishedOpportunities(undefined, 100, undefined, undefined, { sortBy: 'deadline' }),
+          savedPageRequest
+        ]);
+        const supabaseOpps = Array.from(new Map(
+          [...freshPage.opportunities, ...urgentPage.opportunities, ...savedPage.opportunities].map((opp) => [opp.id, opp])
+        ).values());
 
         const seenIds = new Set<string>();
         const combined: Opportunity[] = [];
@@ -221,7 +239,8 @@ export function Explore() {
           }
         }
 
-        for (const v of VERIFIED_OPPORTUNITIES) {
+        // Match the Opportunities page: use bundled verified data only when Supabase has no active rows.
+        for (const v of supabaseOpps.length === 0 ? VERIFIED_OPPORTUNITIES : []) {
           if (!seenIds.has(v.id)) {
             seenIds.add(v.id);
             combined.push({
@@ -243,30 +262,19 @@ export function Explore() {
               imageUrl: v.imageUrl,
               officialUrl: v.applyUrl || v.sourceUrl,
               status: 'published',
-              views: 120,
-              applyClicks: 45,
-              shares: 18,
+              views: 0,
+              applyClicks: 0,
+              shares: 0,
               source: 'admin',
               featured: false,
               createdBy: 'pixel-minds-team',
-              createdAt: Date.now() - 86400000,
-              updatedAt: Date.now(),
+              createdAt: Date.parse(v.verifiedAt) || 0,
+              updatedAt: Date.parse(v.verifiedAt) || 0,
             });
           }
         }
 
-        if (isMounted) {
-          const now = Date.now();
-          const sorted = combined.sort((a, b) => {
-            const aExpired = a.deadline < now;
-            const bExpired = b.deadline < now;
-            if (aExpired && !bExpired) return 1;
-            if (!aExpired && bExpired) return -1;
-            return a.deadline - b.deadline;
-          });
-
-          setOpportunities(sorted);
-        }
+        if (isMounted) setOpportunities(combined);
       } catch (err) {
         console.error('Error loading Explore opportunities:', err);
       } finally {
@@ -278,13 +286,11 @@ export function Explore() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [saved]);
 
   const filteredOpportunities = useMemo(() => {
-    const now = Date.now();
-
-    return opportunities.filter((opp) => {
-      const isExpired = opp.deadline < now - 7 * 86400000;
+    const filtered = opportunities.filter((opp) => {
+      const isExpired = opp.deadline <= now;
       if (isExpired) return false;
 
       if (selectedCategory !== 'All') {
@@ -312,11 +318,18 @@ export function Explore() {
 
       return true;
     });
-  }, [opportunities, selectedCategory, selectedMode, searchQuery]);
+    const savedIds = new Set(saved.map(String));
+    const savedOpportunities = opportunities.filter((opp) => savedIds.has(String(opp.id)));
+    return rankRecommendations(filtered, { profile: userProfile, savedOpportunities, now });
+  }, [opportunities, selectedCategory, selectedMode, searchQuery, saved, userProfile, now]);
 
   useEffect(() => {
     setCurrentIndex(0);
   }, [selectedCategory, selectedMode, searchQuery]);
+
+  useEffect(() => {
+    setCurrentIndex((index) => Math.min(index, Math.max(0, filteredOpportunities.length - 1)));
+  }, [filteredOpportunities.length]);
 
   const handleApplyClick = (opp: Opportunity) => {
     if (!opp.officialUrl) return;
@@ -343,6 +356,11 @@ export function Explore() {
     const diff = deadline - Date.now();
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   };
+
+  const progressSegmentCount = Math.min(24, filteredOpportunities.length);
+  const currentProgressSegment = filteredOpportunities.length > 0
+    ? Math.min(progressSegmentCount - 1, Math.floor(currentIndex * progressSegmentCount / filteredOpportunities.length))
+    : 0;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-2 sm:px-4 pb-20 lg:pb-12">
@@ -574,9 +592,9 @@ export function Explore() {
             {/* Top Stories-Style Progress Bar */}
             <div className="w-full max-w-[390px] sm:max-w-[420px] px-2 flex items-center justify-between gap-2.5 text-xs text-slate-500">
               <div className="flex-1 flex items-center gap-1">
-                {filteredOpportunities.slice(0, Math.min(24, filteredOpportunities.length)).map((_, idx) => {
-                  const isDone = idx < currentIndex;
-                  const isCurrent = idx === currentIndex;
+                {Array.from({ length: progressSegmentCount }, (_, idx) => {
+                  const isDone = idx < currentProgressSegment;
+                  const isCurrent = idx === currentProgressSegment;
                   return (
                     <div
                       key={idx}

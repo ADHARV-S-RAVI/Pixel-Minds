@@ -91,7 +91,8 @@ export const getUserProfile = async (uid: string): Promise<User | null> => {
       deactivatedAt: (data as any).deactivated_at || null,
       bio: data.bio || '',
       profileLinks: sanitizeProfileLinks(data.profile_links),
-      onboardingCompleted: data.onboarding_completed !== false,
+      // Missing/null onboarding state must fail closed; only the database's explicit TRUE is complete.
+      onboardingCompleted: data.onboarding_completed === true,
       opportunitiesShared: data.opportunities_shared ?? 0,
       approvedSubmissions: data.approved_submissions ?? 0,
       referrals: data.referrals ?? 0,
@@ -281,7 +282,6 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
     banner_url?: string | null;
     bio?: string | null;
     profile_links?: Json;
-    onboarding_completed?: boolean;
     college?: string | null;
     course?: string | null;
     year_of_study?: string | null;
@@ -293,7 +293,6 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
   if (data.bannerUrl !== undefined) updates.banner_url = data.bannerUrl ? data.bannerUrl : null;
   if (data.bio !== undefined) updates.bio = data.bio;
   if (data.profileLinks !== undefined) updates.profile_links = sanitizeProfileLinks(data.profileLinks) as unknown as Json;
-  if (data.onboardingCompleted !== undefined) updates.onboarding_completed = data.onboardingCompleted;
   if (data.college !== undefined) updates.college = data.college;
   if (data.course !== undefined) updates.course = data.course;
   if (data.yearOfStudy !== undefined) updates.year_of_study = data.yearOfStudy;
@@ -332,6 +331,32 @@ export const updateUserProfile = async (uid: string, data: Partial<User>): Promi
 
   if (!updatedRows || updatedRows.length === 0) {
     throw new Error('Profile update failed: no matching profile record was updated.');
+  }
+};
+
+/** Complete registration through the database's validated, ownership-scoped transition. */
+export const completeUserOnboarding = async (data: {
+  displayName: string;
+  username: string;
+  college: string;
+  course: string;
+  yearOfStudy: string;
+  branch: string;
+}): Promise<void> => {
+  const { error } = await supabase.rpc('complete_profile_onboarding', {
+    p_full_name: data.displayName.trim(),
+    p_username: data.username.trim().toLowerCase(),
+    p_college: data.college.trim(),
+    p_course: data.course.trim(),
+    p_year_of_study: data.yearOfStudy.trim(),
+    p_branch: data.branch.trim() || null
+  });
+  if (error) {
+    const message = error.message || '';
+    if (/complete_profile_onboarding|schema cache|could not find the function/i.test(message)) {
+      throw new Error('The account setup database update is not active yet. Apply the latest Supabase migration (20261212130000_repair_profile_onboarding_rpc.sql), then reload the schema cache and try again.');
+    }
+    throw error;
   }
 };
 
@@ -582,6 +607,7 @@ export const getLeaderboardUsers = async (limitCount = 20): Promise<LeaderboardR
       .select('id, full_name, username, pixels, avatar_url, contributions', { count: 'exact' })
       .order('pixels', { ascending: false })
       .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(limitCount);
 
     let rows = data;
@@ -595,6 +621,7 @@ export const getLeaderboardUsers = async (limitCount = 20): Promise<LeaderboardR
         .eq('is_suspended', false)
         .order('pixels', { ascending: false })
         .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
         .limit(limitCount);
 
       if (!profError && Array.isArray(profData)) {
@@ -656,16 +683,11 @@ export const getUserGlobalRank = async (
       .from('public_profiles')
       .select('id', { count: 'exact', head: true });
 
-    if (userPixels <= 0) {
-      return { rank: null, totalUsers: totalCount ?? 0 };
-    }
-
-    // Count how many eligible non-suspended users rank strictly ahead:
-    // (higher pixels) OR (same pixels AND earlier registration created_at)
+    // Include zero-point users. Earlier registration wins ties; id gives exact timestamp ties a stable order.
     const { count: higherCount, error: countErr } = await (supabase as any)
       .from('public_profiles')
       .select('id', { count: 'exact', head: true })
-      .or(`pixels.gt.${userPixels},and(pixels.eq.${userPixels},created_at.lt.${userCreatedAt})`);
+      .or(`pixels.gt.${userPixels},and(pixels.eq.${userPixels},created_at.lt.${userCreatedAt}),and(pixels.eq.${userPixels},created_at.eq.${userCreatedAt},id.lt.${userId})`);
 
     if (countErr || totalErr) {
       console.warn('[getUserGlobalRank] Count query note:', countErr?.message || totalErr?.message);

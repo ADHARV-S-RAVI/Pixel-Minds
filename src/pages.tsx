@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Pagination } from './components/Pagination';
+import { paginateItems } from './utils/pagination';
 import {
   Search,
   Award,
@@ -668,6 +669,9 @@ export function Opportunities() {
   const [m, setM] = useState('Any');
   const [d, setD] = useState('Any');
   const [s, setS] = useState('deadline');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const PAGE_SIZE = 12;
   const [firestoreOpps, setFirestoreOpps] = useState<Opp[]>([]);
   const [savedPosts, setSavedPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -700,6 +704,10 @@ export function Opportunities() {
   }, [sp]);
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [c, debouncedQ, m, d, s, isSavedFilter, saved]);
+
+  useEffect(() => {
     if (location.hash === '#discover-opportunities' || location.hash === '#faq') {
       const targetId = location.hash.replace('#', '');
       const el = document.getElementById(targetId);
@@ -712,11 +720,18 @@ export function Opportunities() {
   useEffect(() => {
     let isCurrent = true;
     setLoading(true);
-    getPublishedOpportunities(undefined, 50, c !== 'All' ? c : undefined, debouncedQ || undefined)
+    const savedIds = saved.filter((id) => !id.startsWith('p'));
+    const modeFilter = m === 'Online' ? 'online' : (m === 'Offline' || m === 'Onsite') ? 'offline' : m === 'Hybrid' ? 'hybrid' : undefined;
+    const closingWithinDays = d === '10' || d === '30' ? Number(d) : undefined;
+    getPublishedOpportunities((currentPage - 1) * PAGE_SIZE, PAGE_SIZE, c !== 'All' ? c : undefined, debouncedQ || undefined, {
+      mode: modeFilter,
+      closingWithinDays,
+      savedIds: isSavedFilter ? savedIds : undefined,
+      sortBy: s === 'deadline' ? 'deadline' : 'newest'
+    })
       .then((res) => {
         if (!isCurrent) return;
-        if (res.opportunities) {
-          const mapped: Opp[] = res.opportunities.map((o) => {
+        const mapRemote = (rows: typeof res.opportunities): Opp[] => rows.map((o) => {
             const dInfo = getOpportunityDeadlineInfo(o.deadline);
             return {
               id: o.id,
@@ -744,8 +759,30 @@ export function Opportunities() {
               source: o.source
             };
           });
-          setFirestoreOpps(mapped);
+        let mapped = mapRemote(res.opportunities);
+        let matchedCount = res.totalCount;
+
+        if (res.totalCount === 0) {
+          const query = debouncedQ.trim().toLowerCase();
+          const localMatches = initialOpps.filter((o) => {
+            if (o.isExpired || o.days <= 0 || o.id === '38bee408-e867-497e-a94d-ac423b317297' || o.title.toLowerCase().includes('wow india')) return false;
+            if (isSavedFilter && !savedIds.includes(String(o.id))) return false;
+            if (c !== 'All' && o.cat !== c) return false;
+            const localMode = o.mode.toLowerCase() === 'onsite' ? 'offline' : o.mode.toLowerCase();
+            if (modeFilter && localMode !== modeFilter) return false;
+            if (closingWithinDays && o.days > closingWithinDays) return false;
+            if (query) {
+              const corpus = [o.title, o.org, o.cat, ...(o.skills || []), o.description || '', o.location || ''].join(' ').toLowerCase();
+              if (!query.split(/\s+/).filter(Boolean).every((term) => corpus.includes(term))) return false;
+            }
+            return true;
+          }).sort((a, b) => s === 'deadline' ? a.days - b.days || String(a.id).localeCompare(String(b.id)) : String(b.id).localeCompare(String(a.id)));
+          matchedCount = localMatches.length;
+          mapped = localMatches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
         }
+
+        setFirestoreOpps(mapped);
+        setTotalCount(matchedCount);
       })
       .catch(() => {})
       .finally(() => {
@@ -755,54 +792,17 @@ export function Opportunities() {
     return () => {
       isCurrent = false;
     };
-  }, [c, debouncedQ]);
-
-  const allOpps = useMemo(() => {
-    const combined = [...firestoreOpps];
-    const seenTitles = new Set(firestoreOpps.map(o => o.title.toLowerCase().trim()));
-    for (const opp of initialOpps) {
-      if (!seenTitles.has(opp.title.toLowerCase().trim())) {
-        combined.push(opp);
-      }
-    }
-    // Only display genuinely upcoming opportunities (exclude expired)
-    return combined.filter(
-      (o) =>
-        !o.isExpired &&
-        o.days > 0 &&
-        o.id !== '38bee408-e867-497e-a94d-ac423b317297' &&
-        !o.title.toLowerCase().includes('wow india')
-    );
-  }, [firestoreOpps]);
+  }, [c, debouncedQ, m, d, s, isSavedFilter, saved, currentPage]);
 
   // Count how many verified opportunities or community posts in current scope match saved IDs
   const savedCount = useMemo(() => {
-    const oppCount = allOpps.filter((o) => saved.includes(String(o.id))).length;
-    const postCount = savedPosts.length;
-    return Math.max(oppCount + postCount, allOpps.filter((o) => saved.includes(String(o.id))).length);
-  }, [allOpps, saved, savedPosts]);
-  const cleanSearch = debouncedQ.trim().toLowerCase();
-  const list = allOpps
-    .filter((o) => {
-      if (isSavedFilter && !saved.includes(String(o.id))) return false;
-      if (c !== 'All' && o.cat !== c) return false;
-      if (m !== 'Any' && o.mode.toLowerCase() !== m.toLowerCase()) return false;
-      if (d !== 'Any' && o.days > (d === '10' ? 10 : 30)) return false;
-      if (cleanSearch) {
-        const searchCorpus = [
-          o.title,
-          o.org,
-          o.cat,
-          ...(o.skills || []),
-          o.description || '',
-          o.location || ''
-        ].join(' ').toLowerCase();
-        const terms = cleanSearch.split(/\s+/).filter(Boolean);
-        return terms.every(term => searchCorpus.includes(term));
-      }
-      return true;
-    })
-    .sort((a, b) => (s === 'deadline' ? a.days - b.days : Number(b.id) - Number(a.id)));
+    return saved.length + savedPosts.length;
+  }, [saved, savedPosts]);
+  const list = firestoreOpps;
+
+  useEffect(() => {
+    if (!loading) setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil(totalCount / PAGE_SIZE))));
+  }, [loading, totalCount]);
 
   const sel =
     'rounded-full border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-[#162B45] px-4 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500 shadow-xs cursor-pointer hover:border-blue-400 transition';
@@ -852,7 +852,7 @@ export function Opportunities() {
               className="hover:text-rose-500 cursor-pointer font-bold ml-0.5"
               title="Clear search"
             >
-              Ã¢Å“â€¢
+              ×
             </button>
           </span>
         </div>
@@ -905,7 +905,7 @@ export function Opportunities() {
       {/* Dropdown Filters & Counter */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
         <select className={sel} value={m} onChange={(e) => setM(e.target.value)}>
-          {['Any mode', 'Online', 'Onsite', 'Hybrid', 'Remote'].map((x) => (
+          {['Any mode', 'Online', 'Offline', 'Hybrid'].map((x) => (
             <option key={x} value={x.startsWith('Any') ? 'Any' : x} className="bg-white dark:bg-[#162B45] text-[#0e1b33] dark:text-white">
               {x}
             </option>
@@ -924,7 +924,7 @@ export function Opportunities() {
         </select>
 
         <span className="shrink-0 sm:ml-auto self-center text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap pl-2">
-          <b className="text-blue-600 dark:text-sky-400 font-extrabold">{list.length}</b> opportunities available
+          <b className="text-blue-600 dark:text-sky-400 font-extrabold">{totalCount}</b> opportunities available
         </span>
       </div>
 
@@ -942,6 +942,13 @@ export function Opportunities() {
               <OppCard key={o.id} o={o} />
             ))}
           </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={Math.ceil(totalCount / PAGE_SIZE)}
+            totalItems={totalCount}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
 
           {/* Bookmarked Feed Community Posts Section */}
           {isSavedFilter && savedPosts.length > 0 && (
@@ -1070,6 +1077,9 @@ export function OppDetail() {
               deadline: dInfo.formattedDeadline,
               days: dInfo.daysRemaining,
               rawDeadline: o.deadline,
+              startDate: o.hasScheduledDates ? new Date(o.startDate).toISOString() : undefined,
+              endDate: o.hasScheduledDates ? new Date(o.endDate).toISOString() : undefined,
+              hasScheduledDates: o.hasScheduledDates,
               isExpired: dInfo.isExpired,
               prize: o.prize || 'Certificate',
               skills: o.skills || ['Tech'],
@@ -1199,7 +1209,7 @@ export function OppDetail() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              [Calendar, 'Deadline', o.isExpired || o.days <= 0 ? `${o.deadline} Ã‚Â· Closed` : `${o.deadline} Ã‚Â· ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
+              [Calendar, 'Deadline', o.isExpired || o.days <= 0 ? `${o.deadline} · Closed` : `${o.deadline} · ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
               [MapPin, 'Mode / Location', o.location ? `${o.mode} (${o.location})` : o.mode],
               [Trophy, 'Reward / Prize', o.prize || (o.stipend ? `Stipend: ${o.stipend}` : 'Recognition')],
               [Layers, 'Category', o.cat]
@@ -1350,22 +1360,26 @@ export function OppDetail() {
             </div>
           </Card>
 
-          <Card className="p-5 pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm text-slate-900 dark:text-slate-100 space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Referral Link</h3>
+          <Card className="p-5 pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm text-slate-900 dark:text-slate-100 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Your Referral Link</h3>
+              <span className="shrink-0 rounded-full border border-blue-200/80 dark:border-blue-500/30 bg-blue-100/70 dark:bg-blue-500/15 px-2.5 py-1 text-[10px] font-bold text-blue-700 dark:text-blue-300">+25 Pixels</span>
+            </div>
             {user ? (
               <>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Code <b className="font-bold text-slate-900 dark:text-white">{code}</b>. Earn <span className="font-bold text-amber-600 dark:text-amber-400">+25 Pixels</span> when peers register via your link.
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Share code <b className="rounded-md bg-blue-100/80 dark:bg-blue-500/20 px-1.5 py-0.5 font-mono text-blue-900 dark:text-blue-200">{code}</b> with friends. Earn Pixels when they join.
                 </p>
-                <div className="mt-2.5 flex gap-2">
+                <div className="flex items-center gap-2">
                   <input
                     readOnly
                     value={ref}
                     onFocus={(e) => e.target.select()}
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 outline-none"
+                    aria-label="Your referral link"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none select-all shadow-2xs focus:border-blue-400 dark:focus:border-sky-500"
                   />
-                  <Btn
-                    v="outline"
+                  <button
+                    type="button"
                     aria-label="Copy link"
                     onClick={() => {
                       copy(ref);
@@ -1373,10 +1387,11 @@ export function OppDetail() {
                         recordOpportunityShare(user.uid, String(o.id));
                       }
                     }}
-                    className="!min-h-9 !px-3 !rounded-xl"
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-95"
                   >
                     <Copy size={14} />
-                  </Btn>
+                    <span>Copy</span>
+                  </button>
                 </div>
               </>
             ) : (
@@ -1415,7 +1430,7 @@ export function OppDetail() {
         targetType="opportunity"
         targetId={String(o.id)}
         targetTitle={o.title}
-        targetContent={`${o.org} Ã‚Â· ${o.cat} Ã‚Â· ${o.description || ''}`}
+        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
       />
     </W>
   );
@@ -1522,8 +1537,7 @@ export function Feed() {
           cat === 'upcoming hackathon' ||
           cat === 'hackathon' ||
           cat === 'hackathons' ||
-          txt.includes('upcoming hackathon:') ||
-          txt.includes('Ã°Å¸Å¡â‚¬ upcoming hackathon:');
+           txt.includes('upcoming hackathon:');
         if (!isHack) return false;
       } else if (filterCategory === 'Announcements') {
         const isAnnouncement =
@@ -1567,20 +1581,6 @@ export function Feed() {
     return true;
   });
 
-  const feedCategories = [
-    { id: 'All', label: 'All Updates' },
-    { id: 'Announcements', label: 'Announcements' },
-    { id: 'Upcoming Hackathons', label: 'Hackathons' },
-    { id: 'Events', label: 'Events' },
-    { id: 'Internships', label: 'Internships' },
-    { id: 'Jobs', label: 'Jobs' },
-    { id: 'Workshops', label: 'Workshops' },
-    { id: 'Experiences', label: 'Experiences' },
-    { id: 'Achievements', label: 'Achievements' },
-    { id: 'Ideas', label: 'Ideas' },
-    { id: 'Learnings', label: 'Learnings' }
-  ];
-
   const UserProfileWidget = () => (
     <Card className="overflow-hidden pm-glass-card bg-white/45 backdrop-blur-2xl border border-white/60 shadow-[0_12px_36px_rgba(14,50,120,0.08)] text-[#0e1b33]">
       <div className="h-18 bg-gradient-to-r from-blue-600 to-indigo-600 relative overflow-hidden">
@@ -1618,7 +1618,7 @@ export function Feed() {
         </div>
         <div className="mt-2 flex justify-between text-xs">
           <span className="text-[#0e1b33] font-medium">Global Rank</span>
-          <b className="text-[#0e1b33] font-bold">{globalRank ? `#${globalRank}` : (user ? 'Not ranked yet' : 'Ã¢â‚¬â€')}</b>
+          <b className="text-[#0e1b33] font-bold">{globalRank ? `#${globalRank}` : (user ? 'Not ranked yet' : '—')}</b>
         </div>
       </div>
     </Card>
@@ -1675,27 +1675,33 @@ export function Feed() {
                     className="hover:text-rose-500 cursor-pointer ml-1 font-bold text-sm leading-none"
                     title="Clear filter"
                   >
-                    Ã¢Å“â€¢
+                    ×
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Category Pills with clean desktop scrollbar */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 pt-1 pm-scrollbar">
-              {feedCategories.map((fc) => (
-                <button
-                  key={fc.id}
-                  onClick={() => setFilterCategory(fc.id)}
-                  className={`rounded-full px-3.5 py-1 text-xs font-semibold whitespace-nowrap transition cursor-pointer shrink-0 ${
-                    filterCategory === fc.id
-                      ? 'bg-blue-600 text-white shadow-sm font-bold'
-                      : 'bg-white/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:text-[#0e1b33] dark:hover:text-white hover:bg-white/80 dark:hover:bg-slate-800 border border-white/70 dark:border-slate-700'
-                  }`}
-                >
-                  {fc.label}
-                </button>
-              ))}
+            <div className="flex justify-end">
+              <label className="sr-only" htmlFor="feed-category-filter">Filter community posts by category</label>
+              <select
+                id="feed-category-filter"
+                value={filterCategory}
+                onChange={(event) => setFilterCategory(event.target.value)}
+                className="max-w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="All">All Updates</option>
+                <option value="Announcements">Announcements</option>
+                <option value="Upcoming Hackathons">Hackathons</option>
+                <option value="Events">Events</option>
+                <option value="Internships">Internships</option>
+                <option value="Jobs">Jobs</option>
+                <option value="Workshops">Workshops</option>
+                <option value="Experiences">Experiences</option>
+                <option value="Achievements">Achievements</option>
+                <option value="Ideas">Ideas</option>
+                <option value="Learnings">Learnings</option>
+                <option value="Other">Other</option>
+              </select>
             </div>
           </div>
 
@@ -1906,6 +1912,9 @@ export function Profile() {
 
   useEffect(() => {
     if (isViewingOtherUser) {
+      let cancelled = false;
+      setOtherUser(null);
+      setOtherUserPosts([]);
       setLoadingOtherUser(true);
       setOtherUserNotFound(false);
 
@@ -1918,6 +1927,11 @@ export function Profile() {
             profile = await getUserProfile(targetUid);
           }
 
+          if (cancelled) return;
+          // Never render a stale or mismatched profile for the selected search result.
+          if (targetUid && profile?.id !== targetUid) profile = null;
+          if (targetUsername && profile?.username?.toLowerCase() !== targetUsername.replace(/^@/, '').toLowerCase()) profile = null;
+
           if (!profile) {
             setOtherUser(null);
             setOtherUserPosts([]);
@@ -1927,18 +1941,20 @@ export function Profile() {
 
           setOtherUser(profile);
           const posts = await getUserCommunityPosts(profile.id);
-          setOtherUserPosts(posts || []);
+          if (!cancelled) setOtherUserPosts(posts || []);
         } catch (err) {
+          if (cancelled) return;
           console.error('Failed to load user profile or posts:', err);
           setOtherUser(null);
           setOtherUserPosts([]);
           setOtherUserNotFound(true);
         } finally {
-          setLoadingOtherUser(false);
+          if (!cancelled) setLoadingOtherUser(false);
         }
       };
 
       resolveProfile();
+      return () => { cancelled = true; };
     }
   }, [isViewingOtherUser, targetUid, targetUsername, targetName]);
 
@@ -2998,7 +3014,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
     <div className="space-y-6">
       <div className="flex items-center justify-between border-b border-slate-100 pb-4 flex-wrap gap-4">
         <div className="flex items-center gap-4">
-           <button onClick={onBack} className="text-slate-500 hover:text-slate-800 font-bold text-sm">Ã¢â€ Â Back to List</button>
+           <button onClick={onBack} className="text-slate-500 hover:text-slate-800 font-bold text-sm">← Back to List</button>
            <h2 className="text-xl font-extrabold text-slate-900">{opp ? 'Edit Opportunity' : 'Create Opportunity'}</h2>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -3036,7 +3052,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
             {imageUrls.length < 3 && (
               <label className="flex flex-col items-center justify-center h-20 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-2 text-center cursor-pointer hover:bg-slate-100/60 transition mt-1">
                 <span className="text-[11px] font-semibold text-slate-700">
-                  {uploadingImage ? 'Uploading image...' : `Add image (${imageUrls.length}/3) Ã‚Â· JPEG, PNG, or WebP up to 2 MB`}
+                  {uploadingImage ? 'Uploading image...' : `Add image (${imageUrls.length}/3) · JPEG, PNG, or WebP up to 2 MB`}
                 </span>
                 <input
                   type="file"
@@ -3144,8 +3160,8 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
           </FormField>
           
           <div className="grid grid-cols-2 gap-3">
-             <FormField label="Prize"><input value={prize} onChange={e=>setPrize(e.target.value)} className={inpStyle} placeholder="e.g. Ã¢â€šÂ¹1,00,000" /></FormField>
-             <FormField label="Stipend"><input value={stipend} onChange={e=>setStipend(e.target.value)} className={inpStyle} placeholder="e.g. Ã¢â€šÂ¹40,000/mo" /></FormField>
+             <FormField label="Prize"><input value={prize} onChange={e=>setPrize(e.target.value)} className={inpStyle} placeholder="e.g. ₹1,00,000" /></FormField>
+             <FormField label="Stipend"><input value={stipend} onChange={e=>setStipend(e.target.value)} className={inpStyle} placeholder="e.g. ₹40,000/mo" /></FormField>
           </div>
           
           <FormField label="Eligibility"><input value={eligibility} onChange={e=>setEligibility(e.target.value)} className={inpStyle} placeholder="e.g. 2026/2027 Graduates" /></FormField>
@@ -3185,10 +3201,6 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
   useEffect(() => {
     setCurrentPage(1);
   }, [search, statusFilter, categoryFilter, sourceFilter, sortBy]);
-  
-  if (view === 'create' || view === 'edit') {
-    return <AdminOpportunityForm opp={editingOpp} onBack={() => { setView('list'); loadData(); }} />;
-  }
 
   const filteredList = allOppsList
     .filter((o: any) => {
@@ -3202,10 +3214,19 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
       return true;
     })
     .sort((a: any, b: any) => {
-      if (sortBy === 'deadline') return (a.deadline || 0) - (b.deadline || 0);
-      if (sortBy === 'views') return (b.views || 0) - (a.views || 0);
-      return (b.createdAt || 0) - (a.createdAt || 0);
+      if (sortBy === 'deadline') return (a.deadline || 0) - (b.deadline || 0) || String(a.id).localeCompare(String(b.id));
+      if (sortBy === 'views') return (b.views || 0) - (a.views || 0) || String(a.id).localeCompare(String(b.id));
+      return (b.createdAt || 0) - (a.createdAt || 0) || String(a.id).localeCompare(String(b.id));
     });
+
+  useEffect(() => {
+    const pageCount = Math.max(1, Math.ceil(filteredList.length / PAGE_SIZE));
+    setCurrentPage((page) => Math.min(page, pageCount));
+  }, [filteredList.length]);
+
+  if (view === 'create' || view === 'edit') {
+    return <AdminOpportunityForm opp={editingOpp} onBack={() => { setView('list'); loadData(); }} />;
+  }
 
   const handleUpdateStatus = async (id: string, status: string, title?: string) => {
     try {
@@ -3328,7 +3349,7 @@ const AdminCMS = ({ allOppsList, loadData }: any) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-              {filteredList.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((o: any) => (
+              {paginateItems(filteredList, currentPage, PAGE_SIZE).map((o: any) => (
                 <tr key={o.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                   <td className="px-4 py-3.5 max-w-[220px]">
                     <div className="font-bold text-slate-900 dark:text-white truncate">{o.title}</div>
@@ -3487,6 +3508,12 @@ export function Admin() {
   useEffect(() => { setUserPage(1); }, [userSearch, userStatusFilter]);
   useEffect(() => { setPixelPage(1); }, [pixelSearch, pixelTypeFilter]);
   useEffect(() => { setLogPage(1); }, [logSearch, logTargetFilter]);
+  useEffect(() => { setRepPage((page) => Math.min(page, Math.max(1, Math.ceil(reportsList.length / ADMIN_PAGE_SIZE)))); }, [reportsList.length]);
+  useEffect(() => { setPostPage((page) => Math.min(page, Math.max(1, Math.ceil(communityPosts.length / ADMIN_PAGE_SIZE)))); }, [communityPosts.length]);
+  useEffect(() => { setNotifPage((page) => Math.min(page, Math.max(1, Math.ceil(adminNotifications.length / ADMIN_PAGE_SIZE)))); }, [adminNotifications.length]);
+  useEffect(() => { setUserPage((page) => Math.min(page, Math.max(1, Math.ceil(usersList.length / ADMIN_PAGE_SIZE)))); }, [usersList.length]);
+  useEffect(() => { setPixelPage((page) => Math.min(page, Math.max(1, Math.ceil(pixelTransactions.length / ADMIN_PAGE_SIZE)))); }, [pixelTransactions.length]);
+  useEffect(() => { setLogPage((page) => Math.min(page, Math.max(1, Math.ceil(auditLogs.length / ADMIN_PAGE_SIZE)))); }, [auditLogs.length]);
 
   // Modern Confirmation Modal State
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -3888,6 +3915,15 @@ export function Admin() {
   const totalApplyClicks = allOppsList.reduce((acc, o) => acc + (o.applyClicks || 0), 0);
   const totalPixels = usersList.reduce((acc, u) => acc + (u.pixels || 0), 0);
   const publishedCount = allOppsList.filter(o => o.status === 'published').length;
+  const filteredUserRows = usersList.filter((u) => {
+    if (userStatusFilter === 'active' && u.status === 'suspended') return false;
+    if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
+    if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
+    const q = userSearch.trim().toLowerCase();
+    return !q || [u.displayName, u.email, u.role, u.status]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
 
   return (
     <W className="py-6 sm:py-8 space-y-6">
@@ -4089,12 +4125,13 @@ export function Admin() {
         {/* REPORTS & MODERATION TAB */}
         {t === 'Reports & Moderation' && (() => {
           const filteredReports = reportsList.filter((r) => {
-            if (reportFilter === 'pending') return r.status === 'pending';
-            if (reportFilter === 'opportunity') return r.targetType === 'opportunity';
-            if (reportFilter === 'post') return r.targetType === 'post';
-            if (reportFilter === 'user') return r.targetType === 'user';
-            if (reportFilter === 'resolved') return r.status === 'resolved' || r.status === 'dismissed';
-            return true;
+            const matchesFilter = reportFilter === 'all'
+              || (reportFilter === 'pending' && r.status === 'pending')
+              || (reportFilter === 'opportunity' && r.targetType === 'opportunity')
+              || (reportFilter === 'post' && r.targetType === 'post')
+              || (reportFilter === 'user' && r.targetType === 'user')
+              || (reportFilter === 'resolved' && (r.status === 'resolved' || r.status === 'dismissed'));
+            return matchesFilter && (!repSearch.trim() || JSON.stringify(r).toLowerCase().includes(repSearch.trim().toLowerCase()));
           });
 
           return (
@@ -4137,7 +4174,7 @@ export function Admin() {
 
               {/* Reports List */}
               <div className="space-y-3">
-                {filteredReports.map((report) => {
+                {paginateItems(filteredReports, repPage, ADMIN_PAGE_SIZE).map((report) => {
                   const isPending = report.status === 'pending';
                   const isOpportunity = report.targetType === 'opportunity';
                   const isResolving = resolvingReportId === report.id;
@@ -4293,6 +4330,13 @@ export function Admin() {
         {t === 'Community Posts' && (
           <div className="space-y-4">
 
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Community Posts</h3>
+              <Btn type="button" onClick={() => setShowCreatePost((visible) => !visible)} aria-expanded={showCreatePost}>
+                {showCreatePost ? 'Cancel' : '+ Create Community Post'}
+              </Btn>
+            </div>
+
             {showCreatePost && (
               <Card className="p-5 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                 <form onSubmit={handleCreatePost} className="space-y-3">
@@ -4358,7 +4402,7 @@ export function Admin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {communityPosts.map((p) => (
+                    {paginateItems(communityPosts, postPage, ADMIN_PAGE_SIZE).map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white">{p.user}</td>
                         <td className="px-4 py-3.5 max-w-[280px]">
@@ -4465,7 +4509,7 @@ export function Admin() {
                           </button>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-emerald-700 font-medium">Ã¢Å“â€œ Image uploaded to storage</span>
+                          <span className="text-[11px] text-emerald-700 font-medium">✓ Image uploaded to storage</span>
                           <label className="inline-flex items-center gap-1 text-xs font-semibold text-[#C5A059] hover:text-[#DFB76C] cursor-pointer">
                             <Upload size={12} />
                             <span>Replace image</span>
@@ -4566,7 +4610,7 @@ export function Admin() {
                               <ExternalLink size={10} />
                             </a>
                           ) : (
-                            'Ã¢â‚¬â€'
+                            '—'
                           )}
                         </td>
                         <td className="px-4 py-3.5">
@@ -4715,7 +4759,7 @@ export function Admin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {adminNotifications.map((n) => (
+                    {paginateItems(adminNotifications, notifPage, ADMIN_PAGE_SIZE).map((n) => (
                       <tr key={n.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3.5 max-w-[280px]">
                           <div className="font-bold text-slate-900 dark:text-white truncate">{n.title}</div>
@@ -4741,7 +4785,7 @@ export function Admin() {
                               {n.link}
                             </span>
                           ) : (
-                            'Ã¢â‚¬â€'
+                            '—'
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right text-slate-400 whitespace-nowrap">
@@ -4840,21 +4884,7 @@ export function Admin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(() => {
-                      const qUser = userSearch.trim().toLowerCase();
-                      const filteredUsers = usersList.filter((u) => {
-                        if (userStatusFilter === 'active' && u.status === 'suspended') return false;
-                        if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
-                        if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
-                        if (qUser) {
-                          return [u.displayName, u.email, u.role, u.status]
-                            .filter(Boolean)
-                            .some((v) => String(v).toLowerCase().includes(qUser));
-                        }
-                        return true;
-                      });
-                      return filteredUsers.slice((userPage - 1) * ADMIN_PAGE_SIZE, userPage * ADMIN_PAGE_SIZE);
-                    })().map((u) => (
+                    {paginateItems(filteredUserRows, userPage, ADMIN_PAGE_SIZE).map((u) => (
                       <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-white/[0.03] transition">
                         <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white flex items-center gap-2">
                           <Avatar name={u.displayName} photoURL={u.photoURL} size={28} />
@@ -4886,7 +4916,7 @@ export function Admin() {
                         </td>
                       </tr>
                     ))}
-                    {usersList.length === 0 && (
+                    {filteredUserRows.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-4 py-8 text-center text-slate-400">No users found in database.</td>
                       </tr>
@@ -4897,32 +4927,8 @@ export function Admin() {
               <div className="px-4 pb-4">
                 <Pagination
                   currentPage={userPage}
-                  totalPages={Math.ceil(
-                    usersList.filter((u) => {
-                      if (userStatusFilter === 'active' && u.status === 'suspended') return false;
-                      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
-                      if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
-                      if (userSearch.trim()) {
-                        return [u.displayName, u.email, u.role, u.status]
-                          .filter(Boolean)
-                          .some((v) => String(v).toLowerCase().includes(userSearch.trim().toLowerCase()));
-                      }
-                      return true;
-                    }).length / ADMIN_PAGE_SIZE
-                  )}
-                  totalItems={
-                    usersList.filter((u) => {
-                      if (userStatusFilter === 'active' && u.status === 'suspended') return false;
-                      if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
-                      if (userStatusFilter === 'admin' && u.role !== 'admin') return false;
-                      if (userSearch.trim()) {
-                        return [u.displayName, u.email, u.role, u.status]
-                          .filter(Boolean)
-                          .some((v) => String(v).toLowerCase().includes(userSearch.trim().toLowerCase()));
-                      }
-                      return true;
-                    }).length
-                  }
+                  totalPages={Math.ceil(filteredUserRows.length / ADMIN_PAGE_SIZE)}
+                  totalItems={filteredUserRows.length}
                   pageSize={ADMIN_PAGE_SIZE}
                   onPageChange={setUserPage}
                 />
@@ -4935,7 +4941,7 @@ export function Admin() {
                 <Card className="max-w-md w-full p-6 space-y-4 shadow-2xl pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                   <div className="flex items-center justify-between border-b border-black/8 pb-3">
                     <h3 className="font-['Outfit',sans-serif] font-bold text-sm text-[#16171D]">Adjust Pixels for {selectedUserForPixel.displayName}</h3>
-                    <button onClick={() => setSelectedUserForPixel(null)} className="text-[#8C827A] hover:text-[#16171D] font-bold text-base cursor-pointer">Ã¢Å“â€¢</button>
+                    <button onClick={() => setSelectedUserForPixel(null)} className="text-[#8C827A] hover:text-[#16171D] font-bold text-base cursor-pointer">×</button>
                   </div>
                   <div>
                     <p className="text-xs text-[#7D756C]">Current Balance: <b className="text-[#C5A059] font-bold">{selectedUserForPixel.pixels || 0} Pixels</b></p>
@@ -4987,7 +4993,7 @@ export function Admin() {
             return true;
           });
           const totalPxPages = Math.ceil(filteredPx.length / ADMIN_PAGE_SIZE);
-          const pagedPx = filteredPx.slice((pixelPage - 1) * ADMIN_PAGE_SIZE, pixelPage * ADMIN_PAGE_SIZE);
+          const pagedPx = paginateItems(filteredPx, pixelPage, ADMIN_PAGE_SIZE);
           return (
             <div className="space-y-4">
               <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
@@ -5211,7 +5217,7 @@ export function Admin() {
                         }
                         return true;
                       });
-                      return filteredLogs.slice((logPage - 1) * ADMIN_PAGE_SIZE, logPage * ADMIN_PAGE_SIZE);
+                      return paginateItems(filteredLogs, logPage, ADMIN_PAGE_SIZE);
                     })().map((log) => (
                       <tr key={log.id} className="hover:bg-black/[0.02] transition">
                         <td className="px-4 py-3 text-[#7D756C] whitespace-nowrap">

@@ -44,6 +44,7 @@ export interface Opportunity {
   deadline: number;
   startDate: number;
   endDate: number;
+  hasScheduledDates?: boolean;
   location: string;
   mode: 'online' | 'offline' | 'hybrid';
   prize?: string;

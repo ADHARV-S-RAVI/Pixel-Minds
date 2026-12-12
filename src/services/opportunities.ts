@@ -64,6 +64,7 @@ const mapRow = (row: OpportunityRow): Opportunity => {
     deadline: deadlineInfo.deadlineTimestamp,
     startDate: row.start_date ? new Date(row.start_date).getTime() : Date.now(),
     endDate: row.end_date ? new Date(row.end_date).getTime() : Date.now(),
+    hasScheduledDates: Boolean(row.start_date && row.end_date),
     location: row.location || '',
     mode: (row.mode as 'online' | 'offline' | 'hybrid') || 'online',
     prize: row.prize || '',
@@ -96,6 +97,7 @@ const mapSubmissionRow = (row: SubmissionRow): Opportunity => ({
   deadline: row.deadline ? new Date(row.deadline).getTime() : Date.now(),
   startDate: row.start_date ? new Date(row.start_date).getTime() : Date.now(),
   endDate: row.end_date ? new Date(row.end_date).getTime() : Date.now(),
+  hasScheduledDates: Boolean(row.start_date && row.end_date),
   location: row.location || '',
   mode: (row.mode as 'online' | 'offline' | 'hybrid') || 'online',
   prize: row.prize || '',
@@ -158,15 +160,43 @@ export const getPublishedOpportunities = async (
   lastDoc?: unknown,
   pageSize = 10,
   category?: string,
-  searchQuery?: string
+  searchQuery?: string,
+  filters: {
+    mode?: 'online' | 'offline' | 'hybrid';
+    closingWithinDays?: number;
+    savedIds?: string[];
+    sortBy?: 'deadline' | 'newest';
+  } = {}
 ) => {
-  const offset = typeof lastDoc === 'number' ? lastDoc : 0;
+  const offset = Math.max(0, typeof lastDoc === 'number' ? Math.floor(lastDoc) : 0);
+  const limit = Math.max(1, Math.min(100, Math.floor(pageSize) || 10));
+  if (filters.savedIds && filters.savedIds.length === 0) {
+    return { opportunities: [] as Opportunity[], lastDoc: undefined, totalCount: 0 };
+  }
+
+  const deletedIds = new Set(getAdminDeletedOppIds());
+  const modifiedMap = getAdminModifiedOpps();
+  const hiddenIds = Array.from(new Set([
+    ...Array.from(deletedIds),
+    ...Object.entries(modifiedMap)
+      .filter(([, value]) => value.title?.toLowerCase().includes('wow india'))
+      .map(([id]) => id)
+  ])).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
 
   let query = supabase
     .from('opportunities')
-    .select('*')
+    .select('*', { count: 'exact' })
     .eq('status', 'published')
-    .order('created_at', { ascending: false });
+    .gt('deadline', new Date().toISOString())
+    .neq('id', '38bee408-e867-497e-a94d-ac423b317297')
+    .not('title', 'ilike', '%wow india%');
+
+  if (hiddenIds.length > 0) query = query.not('id', 'in', `(${hiddenIds.join(',')})`);
+  if (filters.savedIds) query = query.in('id', filters.savedIds);
+  if (filters.mode) query = query.eq('mode', filters.mode);
+  if (filters.closingWithinDays) {
+    query = query.lte('deadline', new Date(Date.now() + filters.closingWithinDays * 86400000).toISOString());
+  }
 
   if (category && category !== 'All') {
     query = query.eq('category', category);
@@ -174,37 +204,41 @@ export const getPublishedOpportunities = async (
 
   if (searchQuery && searchQuery.trim()) {
     // Sanitize special characters to prevent PostgREST syntax errors
-    const sanitized = searchQuery.trim().replace(/[,()%.*]/g, ' ').replace(/\s+/g, ' ').trim();
+    const sanitized = searchQuery.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (sanitized) {
-      const pattern = `%${sanitized}%`;
-      query = query.or(`title.ilike.${pattern},organizer.ilike.${pattern},category.ilike.${pattern}`);
+      const perTermGroups = sanitized.split(' ').map((term) => {
+        const pattern = `%${term}%`;
+        return `or(title.ilike.${pattern},organizer.ilike.${pattern},category.ilike.${pattern},description.ilike.${pattern},location.ilike.${pattern})`;
+      });
+      query = query.or(`and(${perTermGroups.join(',')})`);
     }
   }
 
-  query = query.range(offset, offset + pageSize - 1);
+  query = filters.sortBy === 'deadline'
+    ? query.order('deadline', { ascending: true }).order('id', { ascending: true })
+    : query.order('created_at', { ascending: false }).order('id', { ascending: true });
+  query = query.range(offset, offset + limit - 1);
 
-  const { data, error } = await query;
+  const { data, error, count } = await query;
 
   if (error) {
     console.error('Failed to fetch published opportunities:', error.message);
-    return { opportunities: [] as Opportunity[], lastDoc: undefined };
+    return { opportunities: [] as Opportunity[], lastDoc: undefined, totalCount: 0 };
   }
 
-  const deletedIds = new Set(getAdminDeletedOppIds());
-  const modifiedMap = getAdminModifiedOpps();
-
   const opportunities = (data || [])
-    .filter((row) => !deletedIds.has(row.id) && row.id !== '38bee408-e867-497e-a94d-ac423b317297' && !row.title?.toLowerCase().includes('wow india'))
     .map(mapRow)
     .map(o => {
       const mods = modifiedMap[o.id];
       return mods ? { ...o, ...mods } : o;
     });
 
+  const totalCount = count ?? 0;
   return {
     opportunities,
-    // Return the next offset for pagination, or undefined if no more results
-    lastDoc: opportunities.length === pageSize ? offset + pageSize : undefined
+    totalCount,
+    lastDoc: offset + opportunities.length < totalCount ? offset + opportunities.length : undefined
   };
 };
 
@@ -248,6 +282,7 @@ export const getOpportunityById = async (id: string): Promise<Opportunity | null
       deadline: new Date(foundVerified.deadline).getTime(),
       startDate: foundVerified.startDate ? new Date(foundVerified.startDate).getTime() : Date.now(),
       endDate: foundVerified.endDate ? new Date(foundVerified.endDate).getTime() : Date.now(),
+      hasScheduledDates: Boolean(foundVerified.startDate && foundVerified.endDate),
       location: foundVerified.location,
       mode: foundVerified.mode,
       prize: foundVerified.prize,

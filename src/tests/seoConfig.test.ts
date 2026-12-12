@@ -81,6 +81,8 @@ describe('Technical SEO & Metadata Suite', () => {
       cat: 'Hackathons',
       mode: 'Online',
       rawDeadline: Date.UTC(2026, 11, 20, 12, 0, 0),
+      startDate: Date.UTC(2027, 0, 10, 9, 0, 0),
+      endDate: Date.UTC(2027, 0, 12, 17, 0, 0),
       imageUrl: 'https://cdn.example.com/hack.png',
     });
 
@@ -89,6 +91,17 @@ describe('Technical SEO & Metadata Suite', () => {
     assert.strictEqual(hackathonSeo.image, 'https://cdn.example.com/hack.png');
     assert.ok(hackathonSeo.jsonLd?.some((item) => item['@type'] === 'Event'));
     assert.ok(hackathonSeo.jsonLd?.some((item) => item['@type'] === 'BreadcrumbList'));
+    const eventSchema = hackathonSeo.jsonLd?.find((item) => item['@type'] === 'Event');
+    assert.strictEqual(eventSchema?.startDate, new Date(Date.UTC(2027, 0, 10, 9, 0, 0)).toISOString());
+    assert.strictEqual(eventSchema?.endDate, new Date(Date.UTC(2027, 0, 12, 17, 0, 0)).toISOString());
+
+    const deadlineOnlySeo = buildOpportunitySeo({
+      id: 'opp-789',
+      title: 'Deadline Is Not An Event Date',
+      cat: 'Hackathons',
+      rawDeadline: Date.UTC(2026, 11, 20, 12, 0, 0),
+    });
+    assert.strictEqual(deadlineOnlySeo.jsonLd?.some((item) => item['@type'] === 'Event'), false);
 
     const internshipSeo = buildOpportunitySeo({
       id: 'opp-456',
@@ -117,12 +130,19 @@ describe('Technical SEO & Metadata Suite', () => {
   it('validates robots.txt and sitemap.xml consistency', () => {
     const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/robots.txt'), 'utf8');
     const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
+    const llmsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/llms.txt'), 'utf8');
+    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
 
     assert.ok(robotsTxt.includes('Disallow: /settings'));
     assert.ok(robotsTxt.includes('Disallow: /admin'));
     assert.ok(robotsTxt.includes('Disallow: /profile'));
     assert.ok(robotsTxt.includes('Disallow: /login'));
     assert.ok(robotsTxt.includes('Sitemap: https://pixel-minds.tech/sitemap.xml'));
+    assert.ok(llmsTxt.includes(`canonical website is ${SITE_URL}/`));
+    assert.ok(llmsTxt.includes('Explore** is a personalized, swipeable selection'));
+    assert.ok(llmsTxt.includes('Community Feed** contains member-authored posts'));
+    assert.ok(indexHtml.includes(`href="${SITE_URL}/"`), 'Home canonical must use SITE_URL');
+    assert.ok(indexHtml.includes(`property="og:url" content="${SITE_URL}/"`), 'Open Graph URL must match the canonical URL');
 
     const locMatches = [...sitemapXml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
     assert.ok(locMatches.length >= 9);

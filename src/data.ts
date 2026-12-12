@@ -27,6 +27,7 @@ export interface Opp {
   source?: 'admin' | 'user';
   startDate?: string;
   endDate?: string;
+  hasScheduledDates?: boolean;
   location?: string;
 }
 
@@ -72,6 +73,7 @@ export const initialOpps: Opp[] = VERIFIED_OPPORTUNITIES.map((v: VerifiedOpportu
     location: v.location,
     startDate: v.startDate,
     endDate: v.endDate,
+    hasScheduledDates: Boolean(v.startDate && v.endDate),
     source: 'admin' as const,
     views: 350 + (i * 45),
     applyClicks: 90 + (i * 12),

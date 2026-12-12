@@ -239,6 +239,8 @@ export function buildOpportunitySeo(opp: {
   cat?: string;
   mode?: string;
   rawDeadline?: string | number;
+  startDate?: string | number;
+  endDate?: string | number;
   location?: string;
   imageUrl?: string;
   officialUrl?: string;
@@ -263,17 +265,15 @@ export function buildOpportunitySeo(opp: {
   ];
 
   const catLower = (opp.cat || '').trim().toLowerCase();
-  const parsedDeadline =
-    typeof opp.rawDeadline === 'string'
-      ? Date.parse(opp.rawDeadline)
-      : opp.rawDeadline;
-  const hasValidDate =
-    typeof parsedDeadline === 'number' &&
-    Number.isFinite(parsedDeadline) &&
-    parsedDeadline > 0;
+  const parsedStart = typeof opp.startDate === 'string' ? Date.parse(opp.startDate) : opp.startDate;
+  const parsedEnd = typeof opp.endDate === 'string' ? Date.parse(opp.endDate) : opp.endDate;
+  const hasValidEventDates =
+    typeof parsedStart === 'number' && Number.isFinite(parsedStart) && parsedStart > 0 &&
+    typeof parsedEnd === 'number' && Number.isFinite(parsedEnd) && parsedEnd >= parsedStart;
 
-  if (EVENT_ELIGIBLE_CATEGORIES.has(catLower) && hasValidDate) {
-    const isoDate = new Date(parsedDeadline).toISOString();
+  if (EVENT_ELIGIBLE_CATEGORIES.has(catLower) && hasValidEventDates) {
+    const isoStart = new Date(parsedStart).toISOString();
+    const isoEnd = new Date(parsedEnd).toISOString();
     const modeLower = (opp.mode || '').trim().toLowerCase();
     const attendanceMode =
       modeLower === 'offline'
@@ -287,8 +287,8 @@ export function buildOpportunitySeo(opp: {
       '@type': 'Event',
       name: cleanTitle,
       description: cleanDesc,
-      startDate: isoDate,
-      endDate: isoDate,
+      startDate: isoStart,
+      endDate: isoEnd,
       eventAttendanceMode: attendanceMode,
       url: canonicalUrl,
       image: validImage || DEFAULT_OG_IMAGE,

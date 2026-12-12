@@ -122,7 +122,7 @@ describe('Phase 5 — Feed, Post Creation and Comments Security Hardening Suite'
       const migrationFile = readFileSync(
         resolve(process.cwd(), 'supabase/migrations/20261122240000_phase5_feed_security_hardening.sql'),
         'utf-8'
-      );
+      ).replace(/\r\n/g, '\n');
 
       assert.strictEqual(
         migrationFile.includes("NEW.category NOT IN (\n    'Experience', 'Achievement', 'Idea', 'Learning', 'General', 'Upcoming Hackathon', 'Hackathon'"),
@@ -135,7 +135,7 @@ describe('Phase 5 — Feed, Post Creation and Comments Security Hardening Suite'
       const migrationFile = readFileSync(
         resolve(process.cwd(), 'supabase/migrations/20261122240000_phase5_feed_security_hardening.sql'),
         'utf-8'
-      );
+      ).replace(/\r\n/g, '\n');
 
       assert.strictEqual(migrationFile.includes('NEW.likes := 0;'), true);
       assert.strictEqual(migrationFile.includes('NEW.comments := 0;'), true);
@@ -177,7 +177,7 @@ describe('Phase 5 — Feed, Post Creation and Comments Security Hardening Suite'
       const migrationFile = readFileSync(
         resolve(process.cwd(), 'supabase/migrations/20261122240000_phase5_feed_security_hardening.sql'),
         'utf-8'
-      );
+      ).replace(/\r\n/g, '\n');
 
       assert.strictEqual(migrationFile.includes("RAISE EXCEPTION 'Cannot directly modify like count. Use like RPC.'"), true);
       assert.strictEqual(migrationFile.includes("RAISE EXCEPTION 'Cannot directly modify comment count. Use comment RPC.'"), true);
@@ -334,7 +334,7 @@ describe('Phase 5 — Feed, Post Creation and Comments Security Hardening Suite'
       const migrationFile = readFileSync(
         resolve(process.cwd(), 'supabase/migrations/20261122240000_phase5_feed_security_hardening.sql'),
         'utf-8'
-      );
+      ).replace(/\r\n/g, '\n');
 
       assert.strictEqual(
         migrationFile.includes('SELECT COALESCE(\n    NULLIF(username, \'\'),\n    NULLIF(full_name, \'\'),\n    \'A builder\'\n  ) INTO v_verified_actor_name'),
@@ -421,7 +421,7 @@ describe('Phase 5 — Feed, Post Creation and Comments Security Hardening Suite'
       const migrationFile = readFileSync(
         resolve(process.cwd(), 'supabase/migrations/20261122240000_phase5_feed_security_hardening.sql'),
         'utf-8'
-      );
+      ).replace(/\r\n/g, '\n');
 
       assert.strictEqual(
         migrationFile.includes("IF NOT v_is_admin AND public.is_current_user_suspended() THEN\n    RAISE EXCEPTION 'Your account has been suspended. You cannot create posts.'"),
