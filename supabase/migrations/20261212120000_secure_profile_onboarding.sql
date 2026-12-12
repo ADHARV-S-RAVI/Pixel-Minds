@@ -1,5 +1,14 @@
 BEGIN;
 
+-- Older deployments may not have received the profile onboarding column yet.
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Accounts that already existed before this onboarding rollout stay registered.
+UPDATE public.profiles
+SET onboarding_completed = TRUE
+WHERE onboarding_completed IS DISTINCT FROM TRUE;
+
 -- New auth accounts always begin incomplete; browser supplied user metadata is not trusted.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
