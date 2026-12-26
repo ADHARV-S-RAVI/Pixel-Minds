@@ -126,7 +126,7 @@ export default function App() {
       <RouteSeoSync />
       {!import.meta.env.DEV && <Analytics />}
       <ReferralOnboardingModal />
-      {!authLoading && location.pathname === '/' && <PwaSuggestion key={user?.uid} userId={user?.uid} />}
+      {!authLoading && !/^\/(install|admin|login|signup|forgot-password|reset-password|notifications|settings)(\/|$)/.test(location.pathname) && <PwaSuggestion key={user?.uid} userId={user?.uid} />}
       <PixelClickEffect />
       <Suspense fallback={<RouteFallback />}>
         <Routes>

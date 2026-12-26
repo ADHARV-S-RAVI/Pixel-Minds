@@ -32,11 +32,9 @@ interface RequestBody {
 }
 
 // ============================================================================
-// Security Helpers, Origin Validation & Fixed Reward Constants
+// Security Helpers, Origin Validation
 // ============================================================================
 
-const SUBMISSION_PIXELS = 20;
-const APPROVAL_PIXELS = 50;
 const MAX_PAYLOAD_BYTES = 64 * 1024; // 64 KB
 
 const APP_URL = (process.env.APP_URL || 'https://pixelminds.tech').replace(/\/+$/, '');
@@ -265,8 +263,6 @@ function buildSubmissionHtml(data: SubmissionData): string {
   const category = escapeHtml(data.category || "Opportunities");
   const mode = escapeHtml(data.mode || "Online");
   const deadline = escapeHtml(data.deadline || "Closing Soon");
-  const submissionReward = SUBMISSION_PIXELS;
-  const approvalReward = APPROVAL_PIXELS;
   const recipientEmail = escapeHtml(data.recipientEmail);
   const year = new Date().getFullYear();
 
@@ -342,7 +338,7 @@ function buildSubmissionHtml(data: SubmissionData): string {
                 </tr>
                 <tr>
                   <td style="padding: 12px 16px; font-size: 12px; color: #94a3b8; font-weight: 600;">Reward Breakdown</td>
-                  <td style="padding: 12px 16px; font-size: 13px; color: #34d399; font-weight: 700;">+${submissionReward} on submission · +${approvalReward} upon approval</td>
+                  <td style="padding: 12px 16px; font-size: 13px; color: #34d399; font-weight: 700;">Based on the reward rate at approval</td>
                 </tr>
               </table>
 
@@ -352,9 +348,9 @@ function buildSubmissionHtml(data: SubmissionData): string {
                   What happens next?
                 </h3>
                 <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <li style="margin-bottom: 6px;">Your submission has been safely recorded in the moderation queue (<strong>+${submissionReward} Pixels</strong> submission reward).</li>
+                  <li style="margin-bottom: 6px;">Your submission has been safely recorded in the moderation queue.</li>
                   <li style="margin-bottom: 6px;">Our moderators verify the official links, dates, and eligibility criteria within 24 to 48 hours.</li>
-                  <li>Once approved and published to the community, an additional <strong>+${approvalReward} Pixels</strong> bonus will be credited to your account.</li>
+                  <li>Once approved and published to the community, the current Pixel reward will be credited to your account.</li>
                 </ul>
               </div>
 

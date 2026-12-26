@@ -11,6 +11,8 @@ export interface RecommendationContext {
   profile?: Partial<User> | null;
   savedOpportunities?: Opportunity[];
   now?: number;
+  current?: Pick<Opportunity, 'id' | 'category' | 'skills' | 'mode' | 'title'>;
+  limit?: number;
 }
 
 export interface RecommendationScore {
@@ -69,7 +71,7 @@ export const scoreOpportunity = (
   const matchedWeight = signals.reduce((sum, signal) => sum + (text.includes(signal.term) ? signal.weight : 0), 0);
   const totalSignalWeight = signals.reduce((sum, signal) => sum + signal.weight, 0);
   const interest = totalSignalWeight > 0 ? matchedWeight / totalSignalWeight : 0.5;
-  const urgency = Math.exp(-daysUntilDeadline / 21);
+  const urgency = deadline ? Math.exp(-daysUntilDeadline / 21) : 0;
   const freshness = Math.exp(-ageDays / 30);
   const hasSecureApplyLink = /^https:\/\//i.test(opportunity.officialUrl || '');
   const hasUsefulDescription = (opportunity.description || '').trim().length >= 100;
@@ -95,12 +97,24 @@ export const rankRecommendations = (
   context: RecommendationContext = {}
 ): Opportunity[] => {
   const now = context.now ?? Date.now();
+  const current = context.current;
+  const skills = new Set(current?.skills.map(clean));
+  const titleWords = new Set(words(current?.title));
+  const relevance = (item: Opportunity) => {
+    if (!current) return 0;
+    const shared = item.skills.filter(skill => skills.has(clean(skill))).length;
+    const titleMatches = words(item.title).filter(term => titleWords.has(term)).length;
+    return (clean(item.category) === clean(current.category) ? 0.42 : 0)
+      + Math.min(shared, 3) * 0.12 + Math.min(titleMatches, 3) * 0.05
+      + (item.mode === current.mode ? 0.04 : 0);
+  };
   const candidates = opportunities
-    .filter((opportunity) => timestamp(opportunity.deadline) > now)
+    .filter(item => item.status === 'published' && item.id !== current?.id &&
+      (item.deadline === 0 ? !item.hasScheduledDates || item.endDate > now : timestamp(item.deadline) > now))
     .map((opportunity, index) => ({
       opportunity,
       index,
-      score: scoreOpportunity(opportunity, { ...context, now }).total,
+      score: scoreOpportunity(opportunity, { ...context, now }).total + relevance(opportunity),
       category: clean(opportunity.category),
       organizer: clean(opportunity.organizer)
     }))
@@ -111,13 +125,14 @@ export const rankRecommendations = (
       || a.index - b.index);
 
   const ranked: typeof candidates = [];
-  while (candidates.length) {
+  while (candidates.length && ranked.length < (context.limit ?? Infinity)) {
+    const recent = ranked.slice(-2);
     let bestIndex = 0;
     let bestAdjustedScore = Number.NEGATIVE_INFINITY;
     for (let index = 0; index < candidates.length; index++) {
       const candidate = candidates[index];
-      const sameRecentCategory = ranked.slice(-2).filter((item) => item.category === candidate.category).length;
-      const sameRecentOrganizer = ranked.slice(-2).filter((item) => item.organizer === candidate.organizer).length;
+      const sameRecentCategory = recent.filter((item) => item.category === candidate.category).length;
+      const sameRecentOrganizer = recent.filter((item) => item.organizer === candidate.organizer).length;
       const adjustedScore = candidate.score - sameRecentCategory * 0.08 - sameRecentOrganizer * 0.06;
       if (adjustedScore > bestAdjustedScore) {
         bestAdjustedScore = adjustedScore;

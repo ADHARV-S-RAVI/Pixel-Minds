@@ -10,8 +10,8 @@ import { AuthPromptModal } from '../components/AuthPromptModal';
 import { useApp } from '../store';
 import { useAuth } from '../contexts/AuthContext';
 import { rankRecommendations } from '../utils/recommendations';
-import { getPublishedOpportunities } from '../services/opportunities';
-import { VERIFIED_OPPORTUNITIES } from '../data/verifiedOpportunities';
+import { useRecommendationPool } from '../components/useRecommendationPool';
+import { CardSkeleton } from '../components/Loading';
 import { getCategoryMeta, grad } from '../utils/meta';
 import type { Opportunity } from '../types';
 
@@ -70,12 +70,13 @@ function PointerHandIcon({ className = '' }: { className?: string }) {
 }
 
 export function Explore() {
-  const { saved, toggle, share } = useApp();
+  const { saved, toggle, share, trackApplication } = useApp();
   const { user, userProfile } = useAuth();
   const clickStackRef = useRef<ClickStackHandle>(null);
 
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const pool = useRecommendationPool(saved);
+  const opportunities = useMemo(() => pool ?? [], [pool]);
+  const loading = !pool;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -210,85 +211,6 @@ export function Explore() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeDetailOpp]);
 
-  // Load opportunities
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadData() {
-      setLoading(true);
-      try {
-        const savedOpportunityIds = saved.filter((id) => !id.startsWith('p'));
-        const savedPageRequest = savedOpportunityIds.length > 0
-          ? getPublishedOpportunities(undefined, 100, undefined, undefined, { savedIds: savedOpportunityIds })
-          : Promise.resolve({ opportunities: [] as Opportunity[] });
-        const [freshPage, urgentPage, savedPage] = await Promise.all([
-          getPublishedOpportunities(undefined, 100, undefined, undefined, { sortBy: 'newest' }),
-          getPublishedOpportunities(undefined, 100, undefined, undefined, { sortBy: 'deadline' }),
-          savedPageRequest
-        ]);
-        const supabaseOpps = Array.from(new Map(
-          [...freshPage.opportunities, ...urgentPage.opportunities, ...savedPage.opportunities].map((opp) => [opp.id, opp])
-        ).values());
-
-        const seenIds = new Set<string>();
-        const combined: Opportunity[] = [];
-
-        for (const opp of supabaseOpps) {
-          if (!seenIds.has(opp.id)) {
-            seenIds.add(opp.id);
-            combined.push(opp);
-          }
-        }
-
-        // Match the Opportunities page: use bundled verified data only when Supabase has no active rows.
-        for (const v of supabaseOpps.length === 0 ? VERIFIED_OPPORTUNITIES : []) {
-          if (!seenIds.has(v.id)) {
-            seenIds.add(v.id);
-            combined.push({
-              id: v.id,
-              title: v.title,
-              description: v.description,
-              category: v.category,
-              organizer: v.organizer,
-              deadline: new Date(v.deadline).getTime(),
-              startDate: v.startDate ? new Date(v.startDate).getTime() : Date.now(),
-              endDate: v.endDate ? new Date(v.endDate).getTime() : Date.now(),
-              location: v.location,
-              mode: v.mode,
-              prize: v.prize,
-              stipend: v.stipend,
-              eligibility: v.eligibility,
-              teamSize: v.whoCanParticipate || '1-4 Members',
-              skills: v.skills,
-              imageUrl: v.imageUrl,
-              officialUrl: v.applyUrl || v.sourceUrl,
-              status: 'published',
-              views: 0,
-              applyClicks: 0,
-              shares: 0,
-              source: 'admin',
-              featured: false,
-              createdBy: 'pixel-minds-team',
-              createdAt: Date.parse(v.verifiedAt) || 0,
-              updatedAt: Date.parse(v.verifiedAt) || 0,
-            });
-          }
-        }
-
-        if (isMounted) setOpportunities(combined);
-      } catch (err) {
-        console.error('Error loading Explore opportunities:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-
-    loadData();
-    return () => {
-      isMounted = false;
-    };
-  }, [saved]);
-
   const filteredOpportunities = useMemo(() => {
     const filtered = opportunities.filter((opp) => {
       const isExpired = opp.deadline !== 0 && opp.deadline <= now;
@@ -337,6 +259,9 @@ export function Explore() {
     try {
       const parsed = new URL(opp.officialUrl);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (user) void trackApplication({ id: opp.id, title: opp.title, organizer: opp.organizer,
+          category: opp.category, mode: opp.mode, deadline: opp.deadline ? formatDate(opp.deadline) : 'Rolling',
+          officialUrl: opp.officialUrl });
         window.open(opp.officialUrl, '_blank', 'noopener,noreferrer');
       }
     } catch {
@@ -345,7 +270,7 @@ export function Explore() {
   };
 
   const formatDate = (ts: number) => {
-    if (!ts) return 'TBA';
+    if (!ts) return 'Rolling';
     return new Date(ts).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -559,10 +484,7 @@ export function Explore() {
       {/* ============================================================ */}
       <div className="flex flex-col items-center justify-center pt-2 sm:pt-4">
         {loading ? (
-          <div className="w-[340px] sm:w-[400px] h-[540px] sm:h-[600px] rounded-[32px] pm-glass border border-white/90 flex flex-col items-center justify-center gap-3 animate-pulse shadow-xl">
-            <Compass size={36} className="text-blue-500 animate-spin" />
-            <p className="text-xs font-bold text-slate-500">Loading verified opportunities...</p>
-          </div>
+          <div className="w-full max-w-sm"><CardSkeleton /></div>
         ) : filteredOpportunities.length === 0 ? (
           <div className="w-full max-w-md p-8 rounded-[32px] pm-glass border border-white/90 text-center flex flex-col items-center justify-center gap-4 shadow-lg my-8">
             <div className="w-16 h-16 rounded-2xl bg-blue-500/10 text-blue-600 flex items-center justify-center">
@@ -1147,7 +1069,7 @@ export function Explore() {
                   <Trophy size={11} className="text-emerald-500" />
                   <span>Prize / Stipend</span>
                 </p>
-                <p className="text-xs font-extrabold text-[#0e1b33] dark:text-white mt-1 truncate">
+                <p className="text-xs font-extrabold text-[#0e1b33] dark:text-white mt-1 [overflow-wrap:anywhere]">
                   {activeDetailOpp.prize || activeDetailOpp.stipend || 'Recognition & Perks'}
                 </p>
               </div>
@@ -1157,7 +1079,7 @@ export function Explore() {
                   <MapPin size={11} className="text-rose-500" />
                   <span>Location</span>
                 </p>
-                <p className="text-xs font-extrabold text-[#0e1b33] dark:text-white mt-1 truncate">
+                <p className="text-xs font-extrabold text-[#0e1b33] dark:text-white mt-1 [overflow-wrap:anywhere]">
                   {activeDetailOpp.location || 'Online'}
                 </p>
               </div>

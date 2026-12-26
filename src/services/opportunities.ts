@@ -151,6 +151,45 @@ const toUpdatePayload = (data: Partial<Opportunity>): OpportunityUpdate => {
 // PUBLIC READ OPERATIONS
 // ==========================================================================
 
+function publishedQuery<T extends '*' | 'category'>(columns: T, modifiedMap = getAdminModifiedOpps()) {
+  const now = new Date().toISOString();
+  const deletedIds = new Set(getAdminDeletedOppIds());
+  const hiddenIds = Array.from(new Set([
+    ...Array.from(deletedIds),
+    ...Object.entries(modifiedMap)
+      .filter(([, value]) => value.title?.toLowerCase().includes('wow india'))
+      .map(([id]) => id)
+  ])).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+  let query = supabase
+    .from('opportunities')
+    .select(columns, { count: 'exact' })
+    .eq('status', 'published')
+    .or(`deadline.gt.${now},and(deadline.is.null,or(end_date.is.null,end_date.gt.${now}))`)
+    .neq('id', '38bee408-e867-497e-a94d-ac423b317297')
+    .not('title', 'ilike', '%wow india%');
+
+  if (hiddenIds.length > 0) query = query.not('id', 'in', `(${hiddenIds.join(',')})`);
+  return query;
+}
+
+// Only fetch category names beyond the first page of full homepage cards.
+export async function getCategoryCounts(first: Awaited<ReturnType<typeof getPublishedOpportunities>>) {
+  const counts = new Map<string, number>();
+  const add = (category: string) => counts.set(category, (counts.get(category) || 0) + 1);
+  first.opportunities.forEach(item => add(item.category));
+  let offset = first.opportunities.length;
+  while (offset < first.totalCount) {
+    const { data, error } = await publishedQuery('category')
+      .order('created_at', { ascending: false }).order('id', { ascending: true })
+      .range(offset, offset + 999);
+    if (error || !data?.length) throw new Error('Category counts unavailable');
+    data.forEach(item => add(item.category));
+    offset += data.length;
+  }
+  return counts;
+}
+
 /**
  * Fetch published opportunities with optional category and search filters.
  * Replaces Firestore cursor pagination with simple offset pagination.
@@ -174,24 +213,8 @@ export const getPublishedOpportunities = async (
     return { opportunities: [] as Opportunity[], lastDoc: undefined, totalCount: 0 };
   }
 
-  const deletedIds = new Set(getAdminDeletedOppIds());
   const modifiedMap = getAdminModifiedOpps();
-  const hiddenIds = Array.from(new Set([
-    ...Array.from(deletedIds),
-    ...Object.entries(modifiedMap)
-      .filter(([, value]) => value.title?.toLowerCase().includes('wow india'))
-      .map(([id]) => id)
-  ])).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
-
-  let query = supabase
-    .from('opportunities')
-    .select('*', { count: 'exact' })
-    .eq('status', 'published')
-    .or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`)
-    .neq('id', '38bee408-e867-497e-a94d-ac423b317297')
-    .not('title', 'ilike', '%wow india%');
-
-  if (hiddenIds.length > 0) query = query.not('id', 'in', `(${hiddenIds.join(',')})`);
+  let query = publishedQuery('*', modifiedMap);
   if (filters.savedIds) query = query.in('id', filters.savedIds);
   if (filters.mode) query = query.eq('mode', filters.mode);
   if (filters.closingWithinDays) {
@@ -223,8 +246,7 @@ export const getPublishedOpportunities = async (
   const { data, error, count } = await query;
 
   if (error) {
-    console.error('Failed to fetch published opportunities:', error.message);
-    return { opportunities: [] as Opportunity[], lastDoc: undefined, totalCount: 0 };
+    throw error;
   }
 
   const opportunities = (data || [])
@@ -396,8 +418,8 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
   }
 
   const parsedDeadline = data.deadline ? parseDateInputToTimestamp(data.deadline) : null;
-  const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : Date.now();
-  const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : (data.startDate ? parsedStartDate + 86400000 : Date.now() + 86400000);
+  const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : null;
+  const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : null;
 
   const payload = {
     user_id: actualUserId,
@@ -406,8 +428,8 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
     category: data.category || 'Other',
     organizer: data.organizer.trim(),
     deadline: parsedDeadline ? new Date(parsedDeadline).toISOString() : null,
-    start_date: new Date(parsedStartDate).toISOString(),
-    end_date: new Date(parsedEndDate).toISOString(),
+    start_date: parsedStartDate ? new Date(parsedStartDate).toISOString() : null,
+    end_date: parsedEndDate ? new Date(parsedEndDate).toISOString() : null,
     location: data.location?.trim() || '',
     mode: data.mode || 'online',
     prize: data.prize?.trim() || '',
@@ -736,12 +758,13 @@ export const updateOpportunityAdmin = async (
   const reviewerId = authData?.user?.id || null;
 
   // 1. Check if this ID is a submission in the submissions table
-  const { data: submission } = await supabase
+  const { data: submission, error: lookupError } = await supabase
     .from('submissions')
     .select('*')
     .eq('id', id)
     .maybeSingle();
 
+  if (lookupError) throw lookupError;
   if (submission) {
     if (updates.status === 'published' || (updates.status as string) === 'approved') {
       // Create the opportunity in public.opportunities
@@ -751,8 +774,8 @@ export const updateOpportunityAdmin = async (
         category: updates.category || submission.category,
         organizer: updates.organizer || submission.organizer,
         deadline: updates.deadline === undefined ? submission.deadline : updates.deadline ? new Date(updates.deadline).toISOString() : null,
-        start_date: updates.startDate ? new Date(updates.startDate).toISOString() : (submission.start_date || new Date().toISOString()),
-        end_date: updates.endDate ? new Date(updates.endDate).toISOString() : (submission.end_date || new Date(Date.now() + 86400000).toISOString()),
+        start_date: updates.startDate ? new Date(updates.startDate).toISOString() : submission.start_date,
+        end_date: updates.endDate ? new Date(updates.endDate).toISOString() : submission.end_date,
         location: updates.location !== undefined ? updates.location : (submission.location || ''),
         mode: updates.mode || (submission.mode as 'online' | 'offline' | 'hybrid') || 'online',
         prize: updates.prize !== undefined ? updates.prize : (submission.prize || ''),
@@ -781,31 +804,16 @@ export const updateOpportunityAdmin = async (
           .eq('id', oppId);
 
         if (updateOppErr) {
-          console.error('[updateOpportunityAdmin] Failed to update existing approved opportunity:', updateOppErr.message);
+          throw updateOppErr;
         }
+        return;
       } else {
-        const { data: createdOpp, error: oppErr } = await supabase
-          .from('opportunities')
-          .insert(oppPayload)
-          .select()
-          .single();
-
-        if (oppErr) {
-          console.error('Failed to create opportunity from submission:', oppErr.message);
-          throw new Error('Failed to approve submission: ' + oppErr.message);
-        }
-        oppId = createdOpp.id;
+        const { data, error } = await supabase.rpc('approve_submission', {
+          p_id: id, p_fields: oppPayload
+        });
+        if (error || !data) throw new Error(error?.message || 'Approval failed');
+        oppId = data;
       }
-
-      // Mark submission as approved and link opportunity_id
-      await supabase
-        .from('submissions')
-        .update({
-          status: 'approved',
-          opportunity_id: oppId,
-          reviewed_by: reviewerId
-        })
-        .eq('id', id);
 
       // Create notification for original submitter (logged and handled gracefully)
       try {
@@ -815,7 +823,7 @@ export const updateOpportunityAdmin = async (
           submissionId: submission.id,
           opportunityTitle: updates.title || submission.title,
           action: 'approved',
-          opportunityId: oppId
+          opportunityId: String(oppId)
         });
       } catch (notifErr: any) {
         console.error('[updateOpportunityAdmin] Note: Failed to send approval notification:', notifErr);
@@ -892,8 +900,8 @@ export const submitOpportunityAdmin = async (userId: string, data: Partial<Oppor
   }
 
   const parsedDeadline = data.deadline ? parseDateInputToTimestamp(data.deadline) : null;
-  const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : Date.now();
-  const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : (data.startDate ? parsedStartDate + 86400000 : Date.now() + 86400000);
+  const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : null;
+  const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : null;
 
   const payload: OpportunityInsert = {
     title: data.title || '',
@@ -901,8 +909,8 @@ export const submitOpportunityAdmin = async (userId: string, data: Partial<Oppor
     category: data.category || 'Other',
     organizer: data.organizer || '',
     deadline: parsedDeadline ? new Date(parsedDeadline).toISOString() : null,
-    start_date: new Date(parsedStartDate).toISOString(),
-    end_date: new Date(parsedEndDate).toISOString(),
+    start_date: parsedStartDate ? new Date(parsedStartDate).toISOString() : null,
+    end_date: parsedEndDate ? new Date(parsedEndDate).toISOString() : null,
     location: data.location || '',
     mode: data.mode || 'online',
     prize: data.prize || '',

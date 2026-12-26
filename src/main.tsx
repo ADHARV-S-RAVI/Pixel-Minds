@@ -1,3 +1,4 @@
+import { PixelSplash } from './components/Loading';
 import { InboxProvider } from './contexts/Inbox';
 import { RewardsProvider } from './contexts/Rewards';
 import { StrictMode } from 'react';
@@ -24,6 +25,7 @@ if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
+      <PixelSplash />
       <AuthProvider>
         <RewardsProvider>
           <AppProvider>

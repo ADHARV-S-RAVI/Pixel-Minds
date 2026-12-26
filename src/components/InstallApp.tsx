@@ -13,6 +13,16 @@ interface InstallEvent extends Event {
 // Capture the single-use prompt even if the footer or install page isn't mounted yet.
 let promptEvent: InstallEvent | undefined;
 let installed = false;
+let offeredThisVisit = false;
+function rememberInstall(value: boolean) {
+  try {
+    if (value) localStorage.setItem('pm:installed', '1');
+    else localStorage.removeItem('pm:installed');
+  } catch { /* Storage is optional. */ }
+}
+function alreadyInstalled() {
+  try { return !!localStorage.getItem('pm:installed'); } catch { return false; }
+}
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -22,15 +32,18 @@ const notify = () => listeners.forEach(listener => listener());
 if (typeof window !== 'undefined') {
   const standalone = window.matchMedia('(display-mode: standalone)');
   installed = standalone.matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
+  if (installed) rememberInstall(true);
   standalone.addEventListener?.('change', e => { installed = e.matches; notify(); });
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     promptEvent = e as InstallEvent;
     installed = false;
+    rememberInstall(false);
     notify();
   });
   window.addEventListener('appinstalled', () => {
     installed = true;
+    rememberInstall(true);
     promptEvent = undefined;
     notify();
   });
@@ -42,14 +55,14 @@ function useInstallState() {
 
 export function InstallButton({ onPage = false, onAction }: { onPage?: boolean; onAction?: () => void }) {
   const state = useInstallState();
-  const [failed, setFailed] = useState(false);
+
   const style = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs font-bold text-white hover:bg-blue-700 transition cursor-pointer';
   const label = <><ArrowDown size={16} />Install Pixel Minds</>;
   if (state === 'installed') return onPage
     ? <p className="inline-flex items-center gap-2 text-sm font-bold text-emerald-600"><CheckCircle2 size={18} /> App installed</p>
     : null;
   if (state === 'manual') return onPage
-    ? (failed ? <p role="status">Use the browser steps below to install.</p> : null)
+    ? <button type="button" className={style} onClick={onAction}>{label}</button>
     : <Link to="/install" onClick={onAction} className={style}>{label}</Link>;
   return <button type="button" className={style} onClick={async () => {
     const event = promptEvent;
@@ -63,13 +76,14 @@ export function InstallButton({ onPage = false, onAction }: { onPage?: boolean; 
         installed = true;
         notify();
       }
-    } catch { setFailed(true); }
+    } catch { if (!onPage) window.location.assign('/install'); }
   }}>{label}</button>;
 }
 
 export function InstallPage() {
   const state = useInstallState();
   const { user } = useAuth();
+  const [showSteps, setShowSteps] = useState(false);
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const guides = [
@@ -86,10 +100,16 @@ export function InstallPage() {
         <p className="mt-2 mb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           Launch from your home screen or desktop and choose whether to receive notifications. No app store needed.
         </p>
-        <InstallButton onPage />
+        <InstallButton onPage onAction={() => setShowSteps(true)} />
+        {state === 'manual' && (showSteps
+          ? <div role="status" className="mt-4 rounded-2xl bg-blue-50 text-blue-950 p-4 text-sm">
+              <strong>Install on {guides[current][0]}</strong>
+              <p className="mt-1">{guides[current][1]}</p>
+            </div>
+          : <p className="text-xs mt-2">Tap to see the installation steps for your browser.</p>)}
         {state !== 'installed' && <div className="mt-4 divide-y divide-slate-400/25">
-          {guides.map(([title, steps], i) => (
-            <details key={title} open={i === current} className="py-4">
+          {guides.map(([title, steps]) => (
+            <details key={title} className="py-4">
               <summary className="cursor-pointer text-sm font-bold">{title}</summary>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{steps}</p>
             </details>
@@ -109,25 +129,26 @@ export function PwaSuggestion({ userId }: { userId?: string }) {
   const [offer, setOffer] = useState<{ key?: string }>();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
-  const seen = app ? 'pm:alerts-offer:' + userId : 'pm:install-offer';
+  const seen = 'pm:alerts-offer:' + userId;
   const eligible = app
     ? !!userId && supportsPush() && Notification.permission === 'default'
-    : state !== 'installed';
+    : state !== 'installed' && !alreadyInstalled();
 
   useEffect(() => {
     if (!eligible) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        if (localStorage.getItem(seen)) return;
+        if (app ? localStorage.getItem(seen) : offeredThisVisit) return;
         const key = app ? await pushPublicKey() : undefined;
-        if (cancelled || document.hidden || localStorage.getItem(seen) ||
+        if (cancelled || document.hidden || (app ? localStorage.getItem(seen) : offeredThisVisit) ||
           document.querySelector('[aria-modal="true"], dialog[open]') ||
           document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
-        localStorage.setItem(seen, '1');
+        if (app) localStorage.setItem(seen, '1');
+        else offeredThisVisit = true;
         setOffer({ key });
       } catch { /* Skip automatic offers if storage or push configuration is unavailable. */ }
-    }, app ? 2500 : 7000);
+    }, app ? 2500 : 4000);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [app, eligible, seen]);
 

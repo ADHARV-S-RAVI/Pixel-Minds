@@ -862,6 +862,11 @@ export type Database = {
           user_id: string;
           opportunity_id: string;
           opportunity_title: string;
+          opportunity_organizer: string | null;
+          opportunity_category: string | null;
+          mode: string | null;
+          official_url: string | null;
+          deadline: string | null;
           status: 'pending_confirmation' | 'confirmed';
           applied_at: number;
           confirmed_at: number | null;
@@ -875,6 +880,11 @@ export type Database = {
           user_id: string;
           opportunity_id: string;
           opportunity_title: string;
+          opportunity_organizer?: string | null;
+          opportunity_category?: string | null;
+          mode?: string | null;
+          official_url?: string | null;
+          deadline?: string | null;
           status?: 'pending_confirmation' | 'confirmed';
           applied_at?: number;
           confirmed_at?: number | null;
@@ -888,6 +898,11 @@ export type Database = {
           user_id?: string;
           opportunity_id?: string;
           opportunity_title?: string;
+          opportunity_organizer?: string | null;
+          opportunity_category?: string | null;
+          mode?: string | null;
+          official_url?: string | null;
+          deadline?: string | null;
           status?: 'pending_confirmation' | 'confirmed';
           applied_at?: number;
           confirmed_at?: number | null;
@@ -1005,6 +1020,14 @@ export type Database = {
       admin_pixel_totals: {
         Args: Record<string, never>;
         Returns: { users: number; issued: number; spent: number; deducted: number };
+      };
+      confirm_opportunity_registration: {
+        Args: { p_opportunity_id: string };
+        Returns: { success: boolean; error?: string; already_confirmed?: boolean; confirmed_at?: number; remaining_seconds?: number };
+      };
+      approve_submission: {
+        Args: { p_id: string; p_fields: Json };
+        Returns: string;
       };
       edit_pending_submission: {
         Args: { p_id: string; p_fields: Json };
