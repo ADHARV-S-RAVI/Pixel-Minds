@@ -93,7 +93,7 @@ export function PrivacyPolicy() {
             <li className="flex items-start gap-2.5">
               <CheckCircle2 size={16} className="text-sky-500 shrink-0 mt-1" />
               <div>
-                <strong className="text-slate-900 dark:text-white">Application Tracker &amp; Notifications:</strong> Personal tracking logs of opportunities you bookmark or mark as applied, status updates, and in-app notification records.
+                <strong className="text-slate-900 dark:text-white">Application Tracker &amp; Notifications:</strong> Personal tracking logs of opportunities you bookmark or mark as applied, status updates, and in-app notification records. Clearing notifications hides them from your inbox without erasing delivery records. If you enable device alerts, we store the browser subscription endpoint and keys with your account and session. Your browser’s push service delivers encrypted previews that may appear on the lock screen. You can turn off alerts in Settings on each device.
               </div>
             </li>
             <li className="flex items-start gap-2.5">

@@ -101,6 +101,12 @@ npx supabase db push
 
 ---
 
+## Installable app and notifications
+
+Visit `/install` for browser-specific installation steps. See the
+[Web Push setup guide](docs/web-push.md) for the inbox migration, Vercel configuration,
+Supabase webhook and device checks.
+
 ## Development Commands
 
 ```bash

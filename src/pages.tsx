@@ -1,3 +1,4 @@
+import { InstallButton } from './components/InstallApp';
 import { ReferralAmount } from './contexts/Rewards';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
@@ -334,6 +335,7 @@ export function Landing() {
                       <span>Share an Opportunity</span>
                     </button>
                   </Link>
+                  <InstallButton />
                 </div>
               </div>
 

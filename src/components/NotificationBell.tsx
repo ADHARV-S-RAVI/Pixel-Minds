@@ -12,63 +12,21 @@ import {
   X,
   ChevronRight
 } from '@/components/Icons';
+import { InboxActions, DismissButton } from './InboxActions';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
-import {
-  getUserNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead
-} from '../services/notifications';
+import { fetchNotifications, useInbox } from '../contexts/Inbox';
 import type { AppNotification } from '../types';
 
 export const NotificationBell: React.FC<{ className?: string }> = ({ className = '' }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const { notifications, fetchError, markRead } = useInbox();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPopup, setShowPopup] = useState(false);
   const [popupNotification, setPopupNotification] = useState<AppNotification | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const popupTimeoutRef = useRef<any>(null);
-
-  const fetchNotifications = async () => {
-    if (!user?.uid) return;
-    try {
-      const data = await getUserNotifications(user.uid);
-
-      // If user has zero notifications in database, show welcome notification only for newly created accounts
-      if (data.length === 0) {
-        const welcomeKey = `pm_notif_read_welcome_${user.uid}`;
-        const isWelcomeRead = localStorage.getItem(welcomeKey) === 'true';
-        const createdAtMs = user.created_at ? new Date(user.created_at).getTime() : 0;
-        const isBrandNewAccount = createdAtMs > 0 && Date.now() - createdAtMs < 5 * 60 * 1000;
-        if (isWelcomeRead || !isBrandNewAccount) {
-          setNotifications([]);
-        } else {
-          const welcomeNotif: AppNotification = {
-            id: `welcome_${user.uid}`,
-            notificationId: 'welcome',
-            title: 'Welcome to Pixel Minds!',
-            message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
-            type: 'pixel',
-            link: '/opportunities',
-            isRead: false,
-            readAt: null,
-            createdAt: Date.now()
-          };
-          setNotifications([welcomeNotif]);
-        }
-      } else {
-        setNotifications(data);
-      }
-      setFetchError(null);
-    } catch (err: any) {
-      console.error('[NotificationBell] Failed to fetch notifications:', err);
-      setFetchError(err?.message || 'Failed to fetch notifications');
-    }
-  };
 
   // Trigger popup when new unread notification is detected
   const triggerNotificationPopup = (n: AppNotification) => {
@@ -81,82 +39,14 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
   };
 
   useEffect(() => {
-    if (!user?.uid) {
-      setNotifications([]);
-      setFetchError(null);
-      setShowPopup(false);
-      setPopupNotification(null);
-      return;
-    }
-
-    // Initial fetch
-    fetchNotifications();
-
-    // 1. Supabase Realtime subscription with safe UUID check & collision prevention
-    let channel: any = null;
-    const isUuid = !!user.uid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.uid);
-    if (isUuid) {
-      try {
-        const uniqueTopic = `user-notifs-${user.uid}-${Math.random().toString(36).slice(2, 7)}`;
-        channel = supabase
-          .channel(uniqueTopic)
-          .on(
-            'postgres_changes',
-            {
-              event: '*',
-              schema: 'public',
-              table: 'user_notifications',
-              filter: `user_id=eq.${user.uid}`
-            },
-            () => {
-              fetchNotifications();
-            }
-          )
-          .subscribe();
-      } catch (realtimeErr) {
-        console.warn('[NotificationBell] Realtime subscription notice:', realtimeErr);
-      }
-    }
-
-    // 2. Reliable polling fallback (every 8s)
-    const interval = setInterval(fetchNotifications, 8000);
-
-    // 3. Focus & visibility change triggers
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchNotifications();
-      }
+    const notify = (event: Event) => {
+      const item = (event as CustomEvent<AppNotification>).detail;
+      if (item) triggerNotificationPopup(item);
     };
-    const handleWindowFocus = () => fetchNotifications();
-    const handleNotificationUpdateEvent = () => fetchNotifications();
-
-    // 4. Custom event for immediate notification trigger & popup
-    const handleNewNotificationEvent = (e: any) => {
-      fetchNotifications();
-      if (e.detail) {
-        triggerNotificationPopup(e.detail);
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleWindowFocus);
-    window.addEventListener('pm:notification-update', handleNotificationUpdateEvent);
-    window.addEventListener('pm:new-notification', handleNewNotificationEvent);
-
+    window.addEventListener('pm:new-notification', notify);
     return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleWindowFocus);
-      window.removeEventListener('pm:notification-update', handleNotificationUpdateEvent);
-      window.removeEventListener('pm:new-notification', handleNewNotificationEvent);
-      if (popupTimeoutRef.current) clearTimeout(popupTimeoutRef.current);
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {
-          // ignore cleanup error
-        }
-      }
+      window.removeEventListener('pm:new-notification', notify);
+      clearTimeout(popupTimeoutRef.current);
     };
   }, [user?.uid]);
 
@@ -204,14 +94,7 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
     e.stopPropagation();
     if (n.isRead) return;
     try {
-      if (n.id.startsWith('welcome_') && user?.uid) {
-        localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-      } else {
-        await markNotificationAsRead(n.id);
-      }
-      setNotifications((prev) =>
-        prev.map((item) => (item.id === n.id ? { ...item, isRead: true, readAt: Date.now() } : item))
-      );
+      await markRead(n);
     } catch (err) {
       console.error('Failed to mark read:', err);
     }
@@ -221,11 +104,7 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
     if (!user?.uid || unreadCount === 0) return;
     setLoading(true);
     try {
-      localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-      await markAllNotificationsAsRead(user.uid);
-      setNotifications((prev) =>
-        prev.map((item) => ({ ...item, isRead: true, readAt: Date.now() }))
-      );
+      await markRead();
     } catch (err) {
       console.error('Failed to mark all as read:', err);
     } finally {
@@ -236,14 +115,7 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
   const handleNotificationClick = async (n: AppNotification) => {
     if (!n.isRead) {
       try {
-        if (n.id.startsWith('welcome_') && user?.uid) {
-          localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-        } else {
-          await markNotificationAsRead(n.id);
-        }
-        setNotifications((prev) =>
-          prev.map((item) => (item.id === n.id ? { ...item, isRead: true, readAt: Date.now() } : item))
-        );
+        await markRead(n);
       } catch (err) {
         console.error('Failed to mark read:', err);
       }
@@ -389,6 +261,7 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
                   </button>
                 )}
                 <button
+                  aria-label="Close notifications"
                   onClick={() => setIsOpen(false)}
                   className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-white/10 cursor-pointer"
                 >
@@ -397,6 +270,11 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
               </div>
             </div>
 
+            {user && notifications.length > 0 && (
+              <div className="shrink-0 border-b border-white/10 px-2 py-1">
+                <InboxActions userId={user.uid} items={notifications} dark />
+              </div>
+            )}
             {/* Sync / Database Error Alert */}
             {fetchError && (
               <div className="bg-rose-500/10 border-b border-rose-500/20 p-3 flex items-start gap-2.5 text-rose-300 shrink-0">
@@ -465,27 +343,28 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
                       <button
                         onClick={(e) => handleMarkOne(e, n)}
                         title="Mark as read"
-                        className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-500/20 text-sky-400 hover:bg-sky-500/30 transition cursor-pointer"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-500/20 text-sky-400 hover:bg-sky-500/30 transition cursor-pointer"
                       >
                         <Check size={11} strokeWidth={2.5} />
                       </button>
                     )}
+                    {user && <DismissButton userId={user.uid} item={n} dark />}
                   </div>
                 ))
               )}
-              {/* Footer View All Notifications Link */}
-              <div className="p-2.5 bg-white/[0.04] border-t border-white/5 text-center">
-                <button
-                  onClick={() => {
-                    setIsOpen(false);
-                    navigate('/notifications');
-                  }}
-                  className="w-full py-1.5 px-3 rounded-lg text-xs font-bold text-sky-400 hover:text-white hover:bg-white/10 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>Open Full Notifications Page</span>
-                  <ChevronRight size={13} />
-                </button>
-              </div>
+            </div>
+            {/* Footer View All Notifications Link */}
+            <div className="shrink-0 p-2.5 bg-white/[0.04] border-t border-white/5 text-center">
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('/notifications');
+                }}
+                className="w-full py-1.5 px-3 rounded-lg text-xs font-bold text-sky-400 hover:text-white hover:bg-white/10 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Open Full Notifications Page</span>
+                <ChevronRight size={13} />
+              </button>
             </div>
           </div>
         </>

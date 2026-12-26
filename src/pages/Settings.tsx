@@ -25,6 +25,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useApp } from '../store';
 import { updateUserProfile, checkUsernameAvailable, deactivateOwnAccount, MAX_PROFILE_LINKS } from '../services/users';
 import type { ProfileLink } from '../types';
+import { DeviceAlerts } from '../components/DeviceAlerts';
 import { OtpInput } from '../components/OtpInput';
 import {
   COURSE_OPTIONS,
@@ -628,6 +629,7 @@ export function Settings() {
       </div>
 
       <div className="space-y-6">
+        <DeviceAlerts />
         {/* Profile & Academic Information */}
         <Card className={cardCls}>
           <h2 className="text-sm font-bold text-[#16171D] dark:text-white uppercase tracking-wider mb-4 flex items-center gap-2">

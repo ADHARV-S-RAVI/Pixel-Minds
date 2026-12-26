@@ -1,3 +1,4 @@
+import { InboxProvider } from './contexts/Inbox';
 import { RewardsProvider } from './contexts/Rewards';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,6 +11,9 @@ import { AppProvider } from './store';
 
 // Register Service Worker for PWA installation & offline caching
 if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'refresh-inbox') window.dispatchEvent(new Event('pm:notification-update'));
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((err) => {
       console.warn('[PWA] Service Worker registration failed:', err);
@@ -24,7 +28,9 @@ createRoot(document.getElementById('root')!).render(
         <RewardsProvider>
           <AppProvider>
             <BrowserRouter>
-              <App />
+              <InboxProvider>
+                <App />
+              </InboxProvider>
             </BrowserRouter>
           </AppProvider>
         </RewardsProvider>

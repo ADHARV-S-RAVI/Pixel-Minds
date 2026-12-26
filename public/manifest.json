@@ -1,7 +1,8 @@
 {
   "name": "Pixel Minds",
   "short_name": "PixelMinds",
-  "description": "Pixel Minds - Progressive Web App",
+  "description": "Discover opportunities, track applications and receive updates from Pixel Minds.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -10,7 +10,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export const getUserNotifications = async (userId: string): Promise<AppNotification[]> => {
   if (!userId || !UUID_REGEX.test(userId)) return [];
 
-  const { data, error } = await supabase
+  const inbox = () => supabase
     .from('user_notifications')
     .select(`
       id,
@@ -31,10 +31,11 @@ export const getUserNotifications = async (userId: string): Promise<AppNotificat
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
 
-  if (error) {
-    console.error('[getUserNotifications] Error querying user_notifications:', error);
-    return [];
-  }
+  // Keep the inbox readable while the database migration is rolling out.
+  let result = await inbox().is('dismissed_at', null);
+  if (result.error?.code === '42703') result = await inbox();
+  if (result.error) throw result.error;
+  const { data } = result;
 
   // Double-layer safety: if RLS join returned null for notifications, query them directly
   const missingNotifIds = (data || [])
@@ -468,25 +469,13 @@ export const notifyPixelChange = async ({
   }
 };
 
-/**
- * Delete a user notification record by user_notifications id.
- */
-export const deleteNotification = async (userNotificationId: string): Promise<void> => {
-  if (!userNotificationId) return;
-
-  const { error } = await supabase
-    .from('user_notifications')
-    .delete()
-    .eq('id', userNotificationId);
-
-  if (error) {
-    console.error('[deleteNotification] Failed to delete user notification:', error);
-    throw error;
+export async function dismissNotifications(userId: string, scope: 'all' | 'read' | 'one', id?: string) {
+  if (scope !== 'one' || id !== `welcome_${userId}`) {
+    const { error } = await supabase.rpc('dismiss_my_notifications', { p_scope: scope, p_id: id });
+    if (error) throw error;
   }
-
+  if (scope === 'all' || id === `welcome_${userId}`) {
+    localStorage.setItem(`pm_notif_read_welcome_${userId}`, 'true');
+  }
   window.dispatchEvent(new CustomEvent('pm:notification-update'));
-};
-
-
-
-
+}
