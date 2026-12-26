@@ -1,3 +1,4 @@
+import { readAdminTotals } from './adminTotals';
 import { supabase } from '../lib/supabase';
 import {
   createAdminCommunityPost as createSupabaseAdminPost,
@@ -177,9 +178,7 @@ export {
 // DASHBOARD METRICS SERVICE
 // ==========================================
 export async function getAdminPixelTotals() {
-  const { data, error } = await supabase.rpc('admin_pixel_totals', {});
-  if (error) throw error;
-  return data;
+  return readAdminTotals(supabase);
 }
 
 export interface AdminMetrics {
@@ -212,6 +211,7 @@ export const getRealAdminMetrics = async (
   });
 
   const totals = await getAdminPixelTotals();
+  if (totals.users === undefined || totals.issued === undefined) throw new Error('Incomplete admin metrics');
   let totalReferrals = 0;
 
   users.forEach(u => {

@@ -3535,7 +3535,7 @@ export function Admin() {
         getAdminSentNotifications().catch((err) => { console.warn('Admin notifications load error:', err); return []; }),
         getAllReports().catch((err) => { console.warn('Reports load error:', err); return []; }),
         getPixelTransactions().catch((err) => { console.warn('Pixel transactions load error:', err); return []; }),
-        getAdminPixelTotals().catch(() => null)
+        getAdminPixelTotals().catch(err => { console.warn('Admin totals unavailable', err); return null; })
       ]);
       setPendingOpps(pending);
       setAllOppsList(all);
@@ -3989,10 +3989,10 @@ export function Admin() {
               {[
                 ['Live Opportunities', publishedCount.toString()],
                 ['Pending Review', pendingOpps.length.toString()],
-                ['Registered Users', totals?.users.toLocaleString('en-IN') ?? 'Unavailable'],
-                ['Pixels Issued', totals?.issued.toLocaleString('en-IN') ?? 'Unavailable'],
-                ['Pixels Spent', totals?.spent.toLocaleString('en-IN') ?? 'Unavailable'],
-                ['Other Deductions', totals?.deducted.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Registered Users', totals?.users?.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Pixels Issued', totals?.issued?.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Pixels Spent', totals?.spent?.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Other Deductions', totals?.deducted?.toLocaleString('en-IN') ?? 'Unavailable'],
                 ['Total Views', totalViews.toLocaleString('en-IN')],
                 ['Apply Clicks', totalApplyClicks.toLocaleString('en-IN')],
                 ['Community Posts', communityPosts.length.toString()],
