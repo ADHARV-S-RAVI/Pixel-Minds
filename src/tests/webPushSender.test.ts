@@ -22,9 +22,11 @@ test('authenticated insert produces an encrypted push and retires expired subscr
   let sent = 0;
   let removed = 0;
   let status = 0;
+  let summary: unknown;
+  let eligible = true;
   const res = {
     setHeader() {},
-    status(code: number) { status = code; return { json() {} }; }
+    status(code: number) { status = code; return { json(value: unknown) { summary = value; } }; }
   };
   t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
     if (init.method === 'DELETE') {
@@ -34,6 +36,7 @@ test('authenticated insert produces an encrypted push and retires expired subscr
     }
     assert.equal(new URL(input).pathname, '/rest/v1/rpc/web_push_delivery');
     assert.deepEqual(JSON.parse(String(init.body)), { p_delivery_id: id });
+    if (!eligible) return Response.json([]);
     return Response.json([{
       device_id: id, endpoint: 'https://fcm.googleapis.com/test',
       p256dh: device.publicKey, auth_key: randomBytes(16).toString('base64url'),
@@ -42,6 +45,7 @@ test('authenticated insert produces an encrypted push and retires expired subscr
   });
   t.mock.method(https, 'request', (options: https.RequestOptions, callback: (resp: EventEmitter) => void) => {
     assert.equal(options.hostname, 'fcm.googleapis.com');
+    assert.equal(options.headers?.Urgency, 'high');
     const req = new EventEmitter();
     return Object.assign(req, {
       write(chunk: Buffer) {
@@ -67,7 +71,12 @@ test('authenticated insert produces an encrypted push and retires expired subscr
   assert.equal(status, 200);
   assert.equal(sent, 1);
   assert.equal(removed, 0);
+  assert.deepEqual(summary, { eligible: 1, accepted: 1, expired: 0, failed: 0 });
   await handler({ method: 'POST', headers, body }, res);
   assert.equal(status, 200);
   assert.equal(removed, 1);
+  assert.deepEqual(summary, { eligible: 1, accepted: 0, expired: 1, failed: 0 });
+  eligible = false;
+  await handler({ method: 'POST', headers, body }, res);
+  assert.deepEqual(summary, { eligible: 0, accepted: 0, expired: 0, failed: 0 });
 });

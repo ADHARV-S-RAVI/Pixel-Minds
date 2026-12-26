@@ -49,11 +49,16 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data?.json() || {}; } catch { /* use a generic alert */ }
-  event.waitUntil(self.registration.showNotification(data.title || 'Pixel Minds', {
-    body: data.body || 'Open your inbox to see your latest update.',
-    icon: '/icons/icon-192x192.png',
-    tag: data.id ? 'pm-' + data.id : 'pm-update'
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title || 'Pixel Minds', {
+      body: data.body || 'Open your inbox to see your latest update.',
+      icon: '/icons/icon-192x192.png',
+      tag: data.id ? 'pm-' + data.id : 'pm-update'
+    });
+    if (!data.id) return;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    windows.forEach(client => client.postMessage({ type: 'push-shown', id: data.id }));
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
