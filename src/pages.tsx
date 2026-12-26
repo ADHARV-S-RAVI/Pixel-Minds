@@ -1,3 +1,4 @@
+import { ReferralAmount } from './contexts/Rewards';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
@@ -114,6 +115,7 @@ import {
   getRewardConfig,
   updateRewardConfig,
   adjustUserPixels,
+  getAdminPixelTotals,
   getPixelTransactions,
   getAllUsersAdmin,
   toggleUserSuspension,
@@ -222,7 +224,7 @@ export function Landing() {
               days: dInfo.daysRemaining,
               rawDeadline: o.deadline,
               isExpired: dInfo.isExpired,
-              prize: o.prize || 'Certificate',
+              prize: o.prize || '',
               skills: o.skills || ['Tech'],
               description: o.description,
               officialUrl: o.officialUrl,
@@ -743,7 +745,7 @@ export function Opportunities() {
               days: dInfo.daysRemaining,
               rawDeadline: o.deadline,
               isExpired: dInfo.isExpired,
-              prize: o.prize || 'Certificate',
+              prize: o.prize || '',
               skills: o.skills || ['Tech'],
               description: o.description,
               officialUrl: o.officialUrl,
@@ -762,8 +764,7 @@ export function Opportunities() {
         let mapped = mapRemote(res.opportunities);
         let matchedCount = res.totalCount;
 
-        if (res.totalCount === 0) {
-          const query = debouncedQ.trim().toLowerCase();
+        if (res.totalCount === 0 && !debouncedQ.trim()) {
           const localMatches = initialOpps.filter((o) => {
             if (o.isExpired || o.days <= 0 || o.id === '38bee408-e867-497e-a94d-ac423b317297' || o.title.toLowerCase().includes('wow india')) return false;
             if (isSavedFilter && !savedIds.includes(String(o.id))) return false;
@@ -771,10 +772,6 @@ export function Opportunities() {
             const localMode = o.mode.toLowerCase() === 'onsite' ? 'offline' : o.mode.toLowerCase();
             if (modeFilter && localMode !== modeFilter) return false;
             if (closingWithinDays && o.days > closingWithinDays) return false;
-            if (query) {
-              const corpus = [o.title, o.org, o.cat, ...(o.skills || []), o.description || '', o.location || ''].join(' ').toLowerCase();
-              if (!query.split(/\s+/).filter(Boolean).every((term) => corpus.includes(term))) return false;
-            }
             return true;
           }).sort((a, b) => s === 'deadline' ? a.days - b.days || String(a.id).localeCompare(String(b.id)) : String(b.id).localeCompare(String(a.id)));
           matchedCount = localMatches.length;
@@ -1081,7 +1078,7 @@ export function OppDetail() {
               endDate: o.hasScheduledDates ? new Date(o.endDate).toISOString() : undefined,
               hasScheduledDates: o.hasScheduledDates,
               isExpired: dInfo.isExpired,
-              prize: o.prize || 'Certificate',
+              prize: o.prize || '',
               skills: o.skills || ['Tech'],
               description: o.description,
               officialUrl: o.officialUrl,
@@ -1209,9 +1206,9 @@ export function OppDetail() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              [Calendar, 'Deadline', o.isExpired || o.days <= 0 ? `${o.deadline} · Closed` : `${o.deadline} · ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
+              [Calendar, 'Deadline', !Number.isFinite(o.days) ? 'Rolling' : o.isExpired || o.days <= 0 ? `${o.deadline} · Closed` : `${o.deadline} · ${o.days === 1 ? '1d left' : `${o.days}d left`}`],
               [MapPin, 'Mode / Location', o.location ? `${o.mode} (${o.location})` : o.mode],
-              [Trophy, 'Reward / Prize', o.prize || (o.stipend ? `Stipend: ${o.stipend}` : 'Recognition')],
+              [Trophy, 'Reward / Prize', o.prize || (o.stipend ? `Stipend: ${o.stipend}` : 'Not specified')],
               [Layers, 'Category', o.cat]
             ].map(([I, l, v]: any) => (
               <Card key={l} className="p-4 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
@@ -1252,7 +1249,7 @@ export function OppDetail() {
           <Card className="p-6 sm:p-7 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33] space-y-6">
             <div>
               <h2 className="font-['Outfit',sans-serif] text-lg font-bold text-[#16171D]">About the Opportunity</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#4A453F] whitespace-pre-line">
+              <p className="mt-3 text-sm leading-relaxed text-[#4A453F] whitespace-pre-line [overflow-wrap:anywhere]">
                 {renderWithHashtags(
                   o.description ||
                     `${o.title}, organized by ${o.org}, is a verified ${o.mode.toLowerCase()} program tailored for ambitious developers and students. Applications close on ${o.deadline}. Register early to secure your spot.`
@@ -1283,7 +1280,7 @@ export function OppDetail() {
               {o.additionalInfo && (
                 <div className="sm:col-span-2 p-3 rounded-2xl bg-black/[0.03] border border-black/5">
                   <span className="font-semibold text-[#8C827A] block">Additional Instructions:</span>
-                  <span className="text-[#4A453F] whitespace-pre-line mt-0.5 block">{o.additionalInfo}</span>
+                  <span className="text-[#4A453F] whitespace-pre-line mt-0.5 block [overflow-wrap:anywhere]">{renderWithHashtags(o.additionalInfo)}</span>
                 </div>
               )}
             </div>
@@ -1363,7 +1360,7 @@ export function OppDetail() {
           <Card className="p-5 pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm text-slate-900 dark:text-slate-100 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Your Referral Link</h3>
-              <span className="shrink-0 rounded-full border border-blue-200/80 dark:border-blue-500/30 bg-blue-100/70 dark:bg-blue-500/15 px-2.5 py-1 text-[10px] font-bold text-blue-700 dark:text-blue-300">+25 Pixels</span>
+              <span className="shrink-0 rounded-full border border-blue-200/80 dark:border-blue-500/30 bg-blue-100/70 dark:bg-blue-500/15 px-2.5 py-1 text-[10px] font-bold text-blue-700 dark:text-blue-300">+<ReferralAmount /> Pixels</span>
             </div>
             {user ? (
               <>
@@ -1397,7 +1394,7 @@ export function OppDetail() {
             ) : (
               <div className="space-y-3 pt-1">
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Sign up to access your referral link and earn +25 Pixels when peers register.
+                  Sign up to access your referral link and earn +<ReferralAmount /> Pixels when peers register.
                 </p>
                 <Link
                   to="/signup"
@@ -1997,7 +1994,7 @@ export function Profile() {
             days: dInfo.daysRemaining,
             rawDeadline: s.deadline,
             isExpired: dInfo.isExpired,
-            prize: s.prize || 'Certificate',
+            prize: s.prize || '',
             skills: s.skills || ['Tech'],
             description: s.description,
             officialUrl: s.officialUrl
@@ -2027,7 +2024,7 @@ export function Profile() {
             days: dInfo.daysRemaining,
             rawDeadline: o.deadline,
             isExpired: dInfo.isExpired,
-            prize: o.prize || 'Certificate',
+            prize: o.prize || '',
             skills: o.skills || ['Tech'],
             description: o.description,
             officialUrl: o.officialUrl,
@@ -2753,7 +2750,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
   const [description, setDescription] = useState(opp?.description || '');
   const [organizer, setOrganizer] = useState(opp?.organizer || '');
   const [category, setCategory] = useState(opp?.category || cats[0]);
-  const [deadline, setDeadline] = useState(formatTimestampToDateInput(opp?.deadline));
+  const [deadline, setDeadline] = useState(opp?.deadline ? formatTimestampToDateInput(opp.deadline) : '');
   const [startDate, setStartDate] = useState(formatTimestampToDateInput(opp?.startDate));
   const [endDate, setEndDate] = useState(formatTimestampToDateInput(opp?.endDate));
   const [mode, setMode] = useState(opp?.mode || 'online');
@@ -2839,11 +2836,6 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
       return;
     }
 
-    if (!deadline.trim()) {
-      say('Application deadline is required.');
-      return;
-    }
-
     const dateVal = validateOpportunityDates({ startDate, endDate, deadline });
     if (!dateVal.valid) {
       say(dateVal.error || 'Please provide valid dates.');
@@ -2856,7 +2848,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
       description: description.trim(),
       organizer: organizer.trim(),
       category,
-      deadline: parseDateInputToTimestamp(deadline),
+      deadline: deadline ? parseDateInputToTimestamp(deadline) : 0,
       startDate: startDate ? parseDateInputToTimestamp(startDate) : Date.now(),
       endDate: endDate ? parseDateInputToTimestamp(endDate) : (startDate ? parseDateInputToTimestamp(startDate) + 86400000 : Date.now() + 86400000),
       mode,
@@ -2936,7 +2928,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
       description,
       organizer,
       category,
-      deadline: parseDateInputToTimestamp(deadline),
+      deadline: deadline ? parseDateInputToTimestamp(deadline) : 0,
       startDate: startDate ? parseDateInputToTimestamp(startDate) : Date.now(),
       endDate: endDate ? parseDateInputToTimestamp(endDate) : Date.now() + 86400000,
       mode,
@@ -2977,8 +2969,8 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
       org: organizer || 'Organizer',
       cat: category,
       mode: mode.charAt(0).toUpperCase() + mode.slice(1),
-      deadline: deadline ? new Date(deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'TBD',
-      days: deadline ? Math.max(1, Math.ceil((new Date(deadline).getTime() - Date.now()) / 86400000)) : 0,
+      deadline: deadline ? new Date(deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Rolling',
+      days: deadline ? Math.max(1, Math.ceil((new Date(deadline).getTime() - Date.now()) / 86400000)) : Infinity,
       prize: prize || 'Recognition',
       skills: skills.split(',').map((s: string) => s.trim()).filter(Boolean) || ['Tech'],
       description,
@@ -3139,7 +3131,7 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
               </div>
             </FormField>
           </div>
-          <FormField label="Application Deadline" required>
+          <FormField label="Deadline (blank for rolling applications)">
             <input
               type="date"
               value={deadline}
@@ -3147,7 +3139,6 @@ const AdminOpportunityForm = ({ opp, onBack }: any) => {
               max={endDate || "9999-12-31"}
               onChange={e=>setDeadline(e.target.value)}
               className={inpStyle}
-              required
             />
             <div className="mt-1 flex items-center justify-between text-[10px]">
               <span className="text-slate-400">Format: DD/MM/YYYY</span>
@@ -3444,6 +3435,7 @@ export function Admin() {
   const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [totals, setTotals] = useState<Awaited<ReturnType<typeof getAdminPixelTotals>> | null>(null);
   const [pixelTransactions, setPixelTransactions] = useState<any[]>([]);
   const [rewardConfig, setRewardConfig] = useState<RewardConfig>(DEFAULT_REWARD_CONFIG);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -3532,7 +3524,7 @@ export function Admin() {
 
   const loadData = async () => {
     try {
-      const [pending, all, uList, posts, anns, logs, config, notifs, reports, pxTx] = await Promise.all([
+      const [pending, all, uList, posts, anns, logs, config, notifs, reports, pxTx, metrics] = await Promise.all([
         getPendingSubmissions().catch((err) => { console.warn('Pending submissions load error:', err); return []; }),
         getAllOpportunities().catch((err) => { console.warn('All opps load error:', err); return []; }),
         getAllUsersAdmin().catch((err) => { console.warn('Users load error:', err); return []; }),
@@ -3542,7 +3534,8 @@ export function Admin() {
         getRewardConfig().catch((err) => { console.warn('Reward config load error:', err); return DEFAULT_REWARD_CONFIG; }),
         getAdminSentNotifications().catch((err) => { console.warn('Admin notifications load error:', err); return []; }),
         getAllReports().catch((err) => { console.warn('Reports load error:', err); return []; }),
-        getPixelTransactions().catch((err) => { console.warn('Pixel transactions load error:', err); return []; })
+        getPixelTransactions().catch((err) => { console.warn('Pixel transactions load error:', err); return []; }),
+        getAdminPixelTotals().catch(() => null)
       ]);
       setPendingOpps(pending);
       setAllOppsList(all);
@@ -3554,6 +3547,7 @@ export function Admin() {
       setAdminNotifications(notifs);
       setReportsList(reports);
       setPixelTransactions(pxTx);
+      setTotals(metrics);
     } catch (err) {
       console.error('Failed to load admin data:', err);
     }
@@ -3913,7 +3907,7 @@ export function Admin() {
   // Real dashboard metrics
   const totalViews = allOppsList.reduce((acc, o) => acc + (o.views || 0), 0);
   const totalApplyClicks = allOppsList.reduce((acc, o) => acc + (o.applyClicks || 0), 0);
-  const totalPixels = usersList.reduce((acc, u) => acc + (u.pixels || 0), 0);
+
   const publishedCount = allOppsList.filter(o => o.status === 'published').length;
   const filteredUserRows = usersList.filter((u) => {
     if (userStatusFilter === 'active' && u.status === 'suspended') return false;
@@ -3995,8 +3989,10 @@ export function Admin() {
               {[
                 ['Live Opportunities', publishedCount.toString()],
                 ['Pending Review', pendingOpps.length.toString()],
-                ['Registered Users', usersList.length.toString()],
-                ['Pixels Issued', totalPixels.toLocaleString('en-IN')],
+                ['Registered Users', totals?.users.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Pixels Issued', totals?.issued.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Pixels Spent', totals?.spent.toLocaleString('en-IN') ?? 'Unavailable'],
+                ['Other Deductions', totals?.deducted.toLocaleString('en-IN') ?? 'Unavailable'],
                 ['Total Views', totalViews.toLocaleString('en-IN')],
                 ['Apply Clicks', totalApplyClicks.toLocaleString('en-IN')],
                 ['Community Posts', communityPosts.length.toString()],
@@ -4996,6 +4992,7 @@ export function Admin() {
           const pagedPx = paginateItems(filteredPx, pixelPage, ADMIN_PAGE_SIZE);
           return (
             <div className="space-y-4">
+              <p className="text-sm">Latest 500 transactions. Dashboard totals include the full ledger.</p>
               <Card className="overflow-hidden bg-white dark:bg-transparent border border-slate-200/80 dark:border-white/10">
                 <div className="border-b border-slate-100 dark:border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -5127,6 +5124,7 @@ export function Admin() {
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">Referral Signup</label>
                     <input
                       type="number"
+                      min={1} step={1} required
                       value={rewardConfig.referralSignup}
                       onChange={e => setRewardConfig({...rewardConfig, referralSignup: Number(e.target.value)})}
                       className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E36] p-2.5 text-xs outline-none focus:border-sky-400 text-slate-900 dark:text-white"

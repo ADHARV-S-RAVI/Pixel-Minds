@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useApp } from '../store';
 import { cats } from '../data';
-import { submitOpportunity } from '../services/opportunities';
+import { getUserSubmissions, submitOpportunity } from '../services/opportunities';
 import { uploadOpportunityImage, deleteStorageFile, validateOpportunityImageFile } from '../services/storage';
 import {
+  formatTimestampToDateInput,
   parseDateInputToTimestamp,
   validateOpportunityDates,
   formatDateToDDMMYYYY
@@ -196,6 +197,7 @@ interface FormState {
   mode: 'online' | 'offline' | 'hybrid';
   location: string;
   description: string;
+  additionalInfo: string;
   deadline: string;
   startDate: string;
   endDate: string;
@@ -213,6 +215,7 @@ const INITIAL_FORM: FormState = {
   mode: 'online',
   location: '',
   description: '',
+  additionalInfo: '',
   deadline: '',
   startDate: '',
   endDate: '',
@@ -222,12 +225,19 @@ const INITIAL_FORM: FormState = {
 };
 
 export function SubmitOpportunity() {
+  const [params] = useSearchParams();
+  const editId = params.get('edit') || undefined;
+  return <SubmissionForm key={editId || 'new'} editId={editId} />;
+}
+
+function SubmissionForm({ editId }: { editId?: string }) {
   const { user } = useAuth();
   const { say } = useApp();
   const navigate = useNavigate();
 
   // Load safe non-PII draft state
   const [form, setForm] = useState<FormState>(() => {
+    if (editId) return INITIAL_FORM;
     try {
       const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
@@ -289,9 +299,35 @@ export function SubmitOpportunity() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
+  const [editState, setEditState] = useState(editId ? 'loading' : 'ready');
+  useEffect(() => {
+    if (!editId || !user?.uid) return;
+    let active = true;
+    getUserSubmissions(user.uid).then(rows => {
+      if (!active) return;
+      const row = rows.find(item => item.id === editId && item.status === 'pending');
+      if (!row) return setEditState('unavailable');
+      const custom = !cats.some(c => c === row.category);
+      setForm({
+        title: row.title, organizer: row.organizer, description: row.description,
+        category: custom ? 'Other' : row.category, customCategory: custom ? row.category : '',
+        mode: row.mode, location: row.location, officialUrl: row.officialUrl || '',
+        additionalInfo: row.additionalInfo || '', deadline: row.deadline ? formatTimestampToDateInput(row.deadline) : '',
+        startDate: formatTimestampToDateInput(row.startDate), endDate: formatTimestampToDateInput(row.endDate),
+        prize: row.prize || '', teamSize: row.teamSize || '', eligibility: row.eligibility
+      });
+      setSkills(row.skills);
+      const [cover, ...gallery] = (row.imageUrl || '').split(',');
+      setPrimaryBannerUrl(cover);
+      setGalleryUrls(gallery);
+      setEditState('ready');
+    }).catch(() => { if (active) setEditState('unavailable'); });
+    return () => { active = false; };
+  }, [editId, user?.uid]);
+
   // Auto-save non-sensitive fields to localStorage
   useEffect(() => {
-    if (done) return;
+    if (done || editId) return;
     try {
       const draftPayload = {
         title: form.title,
@@ -308,7 +344,7 @@ export function SubmitOpportunity() {
     } catch {
       // ignore quota errors
     }
-  }, [form, done]);
+  }, [form, done, editId]);
 
   const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -419,7 +455,7 @@ export function SubmitOpportunity() {
   const handleRemovePrimaryBanner = async () => {
     const url = primaryBannerUrl;
     setPrimaryBannerUrl('');
-    if (url) {
+    if (url && !editId) {
       await deleteStorageFile(url).catch(() => {});
     }
   };
@@ -468,7 +504,7 @@ export function SubmitOpportunity() {
   const handleRemoveGalleryImage = async (idx: number) => {
     const target = galleryUrls[idx];
     setGalleryUrls((prev) => prev.filter((_, i) => i !== idx));
-    if (target) {
+    if (target && !editId) {
       await deleteStorageFile(target).catch(() => {});
     }
   };
@@ -479,7 +515,7 @@ export function SubmitOpportunity() {
     setPrimaryBannerUrl('');
     setGalleryUrls([]);
     setFieldErrors({});
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    if (!editId) localStorage.removeItem(DRAFT_STORAGE_KEY);
     say('Draft reset.');
   };
 
@@ -558,17 +594,13 @@ export function SubmitOpportunity() {
   const validateSection2 = (): boolean => {
     const errors: Record<string, string> = {};
 
-    if (!form.deadline) {
-      errors.deadline = 'Application deadline is required.';
-    } else {
-      const dateCheck = validateOpportunityDates({
-        startDate: form.startDate,
-        endDate: form.endDate,
-        deadline: form.deadline
-      });
-      if (!dateCheck.valid) {
-        errors.deadline = dateCheck.error || 'Invalid date sequence.';
-      }
+    const dateCheck = validateOpportunityDates({
+      startDate: form.startDate,
+      endDate: form.endDate,
+      deadline: form.deadline
+    });
+    if (!dateCheck.valid) {
+      errors.deadline = dateCheck.error || 'Invalid date sequence.';
     }
 
     if (requiresCompensation && !form.prize.trim()) {
@@ -635,9 +667,9 @@ export function SubmitOpportunity() {
     setFieldErrors({});
 
     try {
-      const deadlineTs = parseDateInputToTimestamp(form.deadline);
+      const deadlineTs = form.deadline ? parseDateInputToTimestamp(form.deadline) : 0;
       const startTs = form.startDate ? parseDateInputToTimestamp(form.startDate) : Date.now();
-      const endTs = form.endDate ? parseDateInputToTimestamp(form.endDate) : startTs + 86400000;
+      const endTs = form.endDate ? parseDateInputToTimestamp(form.endDate) : Math.max(deadlineTs, startTs + 86400000);
 
       // Construct final media string: primary banner (if custom) followed by gallery images
       const imagesList = [primaryBannerUrl, ...galleryUrls].filter(Boolean);
@@ -658,8 +690,14 @@ export function SubmitOpportunity() {
         deadline: deadlineTs,
         prize: sanitizeMetadata(form.prize, 100),
         officialUrl: urlCheck.normalized!,
-        imageUrl: finalImageUrl
-      });
+        imageUrl: finalImageUrl,
+        additionalInfo: sanitizeDescription(form.additionalInfo, 1500)
+      }, editId);
+      if (editId) {
+        say('Changes saved for review.');
+        navigate('/applications?tab=submissions', { replace: true });
+        return;
+      }
 
       localStorage.removeItem(DRAFT_STORAGE_KEY);
 
@@ -672,7 +710,7 @@ export function SubmitOpportunity() {
           organizer: cleanOrg,
           category: effectiveCategory,
           mode: form.mode,
-          deadline: formatDateToDDMMYYYY(form.deadline) || form.deadline,
+          deadline: form.deadline ? formatDateToDDMMYYYY(form.deadline) : 'Rolling',
           submissionPixels: 20,
           approvalPixels: 50
         }).catch(() => {});
@@ -696,6 +734,10 @@ export function SubmitOpportunity() {
   const inputError = 'border-rose-500/80 dark:border-rose-500/80 focus:border-rose-500';
   const labelBase = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5';
   const todayStr = new Date().toISOString().split('T')[0];
+
+  if (editState !== 'ready') return (
+    <main className="p-8 text-center">{editState === 'loading' ? 'Loading submission…' : 'Only your own pending submissions can be edited.'}</main>
+  );
 
   // Success view
   if (done) {
@@ -753,6 +795,7 @@ export function SubmitOpportunity() {
 
         <button
           type="button"
+          hidden={!!editId}
           onClick={handleResetDraft}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition cursor-pointer"
           title="Clear saved draft"
@@ -765,7 +808,7 @@ export function SubmitOpportunity() {
       {/* Title */}
       <div>
         <h1 className="font-['Outfit',sans-serif] text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0e1b33] dark:text-white">
-          Share an Opportunity
+          {editId ? 'Edit submission' : 'Share an Opportunity'}
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
           Submit verified programs, internships, hackathons, or fellowships for review.
@@ -1018,13 +1061,20 @@ export function SubmitOpportunity() {
               </div>
               <textarea
                 id="field-description"
-                rows={5}
+                rows={9}
                 maxLength={4000}
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
-                placeholder="Outline program details, judging criteria, problem statements, or instructions (min 20 characters)..."
+                placeholder={isInternshipOrFellowship ? 'Describe responsibilities, duration, skills and how to apply…'
+                  : isScholarship ? 'Describe eligibility, required documents and selection criteria…'
+                  : isHackathonOrComp ? 'Describe themes, team rules, judging criteria and prizes…'
+                  : 'Describe the event, agenda and how to participate…'}
                 className={`${inputBase} resize-y ${fieldErrors.description ? inputError : ''}`}
               />
+              <label htmlFor="field-links" className={labelBase}>Community links and extra information (optional)</label>
+              <textarea id="field-links" className={inputBase} rows={3} maxLength={1500}
+                value={form.additionalInfo} onChange={e => updateField('additionalInfo', e.target.value)}
+                placeholder="Add WhatsApp, Discord or other links starting with https://" />
               {fieldErrors.description && (
                 <p role="alert" className="mt-1 text-[11px] text-rose-500 font-medium">{fieldErrors.description}</p>
               )}
@@ -1074,7 +1124,7 @@ export function SubmitOpportunity() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label htmlFor="field-deadline" className={labelBase}>
-                Application Deadline <span className="text-rose-500">*</span>
+                Deadline (blank for rolling applications)
               </label>
               <input
                 ref={deadlineRef}
@@ -1421,7 +1471,7 @@ export function SubmitOpportunity() {
                   <span>Submitting...</span>
                 </>
               ) : (
-                <span>Submit Opportunity (+50 Pixels)</span>
+                <span>{editId ? 'Save changes' : 'Submit Opportunity'}</span>
               )}
             </button>
           </div>

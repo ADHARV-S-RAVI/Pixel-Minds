@@ -86,7 +86,7 @@ export const getUserApplications = async (userId: string): Promise<UserApplicati
         status: row.status || 'pending_confirmation',
         confirmedAt: row.confirmed_at ? parseEpochMs(row.confirmed_at) : undefined,
         rewardClaimed: Boolean(row.reward_claimed),
-        pixelsRewarded: row.pixels_rewarded || 10
+        pixelsRewarded: row.pixels_rewarded ?? 0
       }));
 
       // Merge remote with local (keeping most up to date status)
@@ -112,7 +112,7 @@ export const getUserApplications = async (userId: string): Promise<UserApplicati
 
 /**
  * Record that a user clicked the apply link for an opportunity.
- * Initiates the 3-minute verification cooldown period before pixels can be claimed.
+ * Initiates the 3-minute verification cooldown period before confirmation.
  */
 export const recordOpportunityApplication = async (
   userId: string,
@@ -162,7 +162,7 @@ export const recordOpportunityApplication = async (
         status: remoteExisting.status || 'pending_confirmation',
         confirmedAt: remoteExisting.confirmed_at ? parseEpochMs(remoteExisting.confirmed_at) : undefined,
         rewardClaimed: Boolean(remoteExisting.reward_claimed),
-        pixelsRewarded: remoteExisting.pixels_rewarded || 10
+        pixelsRewarded: remoteExisting.pixels_rewarded ?? 0
       };
       saveLocalStorageApplications(effectiveUserId, [existingApp, ...localApps.filter(a => a.opportunityId !== String(opp.id))]);
       return existingApp;
@@ -211,7 +211,7 @@ export const recordOpportunityApplication = async (
           status: existingAppRow.status || 'pending_confirmation',
           confirmedAt: existingAppRow.confirmed_at ? parseEpochMs(existingAppRow.confirmed_at) : undefined,
           rewardClaimed: Boolean(existingAppRow.reward_claimed),
-          pixelsRewarded: existingAppRow.pixels_rewarded || 10
+          pixelsRewarded: existingAppRow.pixels_rewarded ?? 0
         };
         saveLocalStorageApplications(effectiveUserId, [existingApp, ...localApps.filter(a => a.opportunityId !== String(opp.id))]);
         return existingApp;
@@ -243,7 +243,7 @@ export const recordOpportunityApplication = async (
 
 /**
  * Confirm user registration after the 3-minute cooldown.
- * Allots +10 Pixels and records transaction.
+ * Self-confirmation records attendance intent only.
  */
 export const confirmOpportunityRegistration = async (
   userId: string,
@@ -288,7 +288,7 @@ export const confirmOpportunityRegistration = async (
           status: remoteApp.status || 'pending_confirmation',
           confirmedAt: remoteApp.confirmed_at ? parseEpochMs(remoteApp.confirmed_at) : undefined,
           rewardClaimed: Boolean(remoteApp.reward_claimed),
-          pixelsRewarded: remoteApp.pixels_rewarded || 10
+          pixelsRewarded: remoteApp.pixels_rewarded ?? 0
         };
       }
     } catch {
@@ -301,8 +301,8 @@ export const confirmOpportunityRegistration = async (
   }
 
   // Already confirmed in local record
-  if (app.status === 'confirmed' && app.rewardClaimed) {
-    return { success: true, pixelsRewarded: 0, message: 'Already confirmed and reward claimed' };
+  if (app.status === 'confirmed') {
+    return { success: true, pixelsRewarded: 0, message: 'Already confirmed' };
   }
 
   // Cooldown check (3 minutes)
@@ -334,12 +334,12 @@ export const confirmOpportunityRegistration = async (
       }
       if (dbCheck.status === 'confirmed' || dbCheck.reward_claimed) {
         app.status = 'confirmed';
-        app.rewardClaimed = true;
+        app.rewardClaimed = Boolean(dbCheck.reward_claimed);
         if (appIndex !== -1) {
           localApps[appIndex] = app;
           saveLocalStorageApplications(targetUserId, localApps);
         }
-        return { success: true, pixelsRewarded: 0, message: 'Already confirmed and reward claimed' };
+        return { success: true, pixelsRewarded: 0, message: 'Already confirmed' };
       }
     }
   } catch (checkErr) {
@@ -347,7 +347,6 @@ export const confirmOpportunityRegistration = async (
   }
 
   // Prepare updated state
-  const rewardPixels = 10;
   const now = Date.now();
   const confirmedApp: UserApplication = {
     ...app,
@@ -395,47 +394,7 @@ export const confirmOpportunityRegistration = async (
     };
   }
 
-  // 2. Award Pixels via secured claim_registration_pixels RPC
-  // Confirmation and reward claiming are treated as separate steps.
-  let isRewardClaimed = false;
-  let actualRewardGranted = 0;
-  let rewardMessage = 'Registration confirmed successfully.';
-
-  try {
-    const { data: rpcData, error: rpcErr } = await (supabase.rpc as any)('claim_registration_pixels', {
-      p_opportunity_id: String(app.opportunityId),
-      p_opportunity_title: app.opportunityTitle,
-      p_amount: rewardPixels
-    });
-
-    if (rpcErr) {
-      console.warn('[applications] claim_registration_pixels RPC error:', rpcErr.message);
-      rewardMessage = 'Registration confirmed, but reward claim encountered a temporary issue. You can retry claiming your Pixels.';
-    } else if (rpcData && rpcData.already_claimed) {
-      isRewardClaimed = true;
-      actualRewardGranted = 0;
-      rewardMessage = 'Registration confirmed (reward previously claimed).';
-    } else if (rpcData && rpcData.success) {
-      isRewardClaimed = true;
-      actualRewardGranted = Number(rpcData.pixels_awarded ?? rpcData.pixelsRewarded ?? rewardPixels);
-      rewardMessage = `Registration confirmed! +${actualRewardGranted} Pixels claimed.`;
-    } else {
-      console.warn('[applications] Unexpected response from claim_registration_pixels:', rpcData);
-      rewardMessage = 'Registration confirmed. Please retry claiming your Pixels if not credited.';
-    }
-  } catch (err) {
-    console.warn('[applications] Failed to claim registration pixels via RPC:', err);
-    rewardMessage = 'Registration confirmed, but reward crediting was deferred. You can retry claiming.';
-  }
-
-  // 3. Persist local cache reflecting verified database state
-  const finalizedApp: UserApplication = {
-    ...confirmedApp,
-    status: 'confirmed',
-    confirmedAt: confirmedTimestamp,
-    rewardClaimed: isRewardClaimed,
-    pixelsRewarded: actualRewardGranted
-  };
+  const finalizedApp = { ...confirmedApp, confirmedAt: confirmedTimestamp };
 
   if (appIndex !== -1) {
     localApps[appIndex] = finalizedApp;
@@ -470,8 +429,8 @@ export const confirmOpportunityRegistration = async (
 
   return {
     success: true,
-    pixelsRewarded: actualRewardGranted,
-    message: rewardMessage
+    pixelsRewarded: 0,
+    message: 'Registration confirmed.'
   };
 };
 

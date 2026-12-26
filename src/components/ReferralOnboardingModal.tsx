@@ -1,3 +1,4 @@
+import { ReferralAmount } from '../contexts/Rewards';
 import React, { useState, useEffect } from 'react';
 import { Tag, CheckCircle2, AlertCircle, X } from '@/components/Icons';
 import { useAuth } from '../contexts/AuthContext';
@@ -165,7 +166,7 @@ export const ReferralOnboardingModal: React.FC = () => {
 
         {/* Description */}
         <p className="relative z-10 max-w-sm text-sm leading-6 text-slate-300">
-          Add your friend’s code to connect your accounts. They’ll receive <span className="font-bold text-sky-300">+25 Pixels</span> as a thank you.
+          Add your friend’s code to connect your accounts. They’ll receive <span className="font-bold text-sky-300">+<ReferralAmount /> Pixels</span> as a thank you.
         </p>
 
         {/* Input Form */}

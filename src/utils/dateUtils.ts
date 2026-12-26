@@ -275,7 +275,12 @@ export interface OpportunityDeadlineInfo {
 export function getOpportunityDeadlineInfo(
   rawDeadline?: string | number | Date | null
 ): OpportunityDeadlineInfo {
-  if (rawDeadline === undefined || rawDeadline === null || rawDeadline === '') {
+  // SQL NULL maps to zero in the numeric opportunity model.
+  if (rawDeadline === null || rawDeadline === 0) {
+    return { isExpired: false, daysRemaining: Infinity, formattedDeadline: 'Rolling',
+      deadlineTimestamp: 0, statusBadge: 'Active', countdownLabel: 'Rolling' };
+  }
+  if (rawDeadline === undefined || rawDeadline === '') {
     return {
       isExpired: true,
       daysRemaining: 0,
@@ -383,14 +388,9 @@ export function validateOpportunityDates(params: {
   endDate?: string | number | null;
   deadline?: string | number | null;
 }): { valid: boolean; error?: string } {
-  // 1. Application Deadline validation
-  if (params.deadline === undefined || params.deadline === null || (typeof params.deadline === 'string' && !params.deadline.trim())) {
-    return { valid: false, error: 'Application Deadline is required.' };
-  }
-
-  const deadlineVal = validateDate(params.deadline, 'Application Deadline');
-  if (!deadlineVal.valid) {
-    return { valid: false, error: deadlineVal.error || 'Application Deadline must be a valid date.' };
+  const deadlineVal = params.deadline ? validateDate(params.deadline, 'Application Deadline') : undefined;
+  if (deadlineVal && !deadlineVal.valid) {
+    return { valid: false, error: deadlineVal.error || 'Invalid deadline.' };
   }
 
   // 2. Start Date validation (optional, but must be valid if given)
@@ -419,7 +419,7 @@ export function validateOpportunityDates(params: {
   }
 
   // 5. Application Deadline must not be after the event End Date
-  if (endVal && deadlineVal.isoDate! > endVal.isoDate!) {
+  if (endVal && deadlineVal && deadlineVal.isoDate! > endVal.isoDate!) {
     return { valid: false, error: 'Application Deadline cannot be after the event End Date.' };
   }
 

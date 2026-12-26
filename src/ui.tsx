@@ -1,3 +1,4 @@
+import { ReferralAmount } from './contexts/Rewards';
 import React, { useState, useEffect, useRef, Suspense, memo } from 'react';
 import type { ReactNode, FC } from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -243,7 +244,7 @@ export const ReferBtn: FC<{ title: string; path: string; className?: string }> =
     >
       <Share2 size={13} className="text-[#2563eb]" />
       <span>Refer &amp; Earn</span>
-      <span className="rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700">+25</span>
+      <span className="rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700">+<ReferralAmount /></span>
     </button>
   );
 };
@@ -321,7 +322,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
             <Calendar size={13} className="text-blue-600" />
             <span>
               {o.deadline}{' '}
-              {o.isExpired || o.days <= 0 ? (
+              {!Number.isFinite(o.days) ? null : o.isExpired || o.days <= 0 ? (
                 <span className="font-semibold text-rose-600">· Closed</span>
               ) : (
                 `· ${o.days === 1 ? '1d left' : `${o.days}d left`}`
@@ -370,7 +371,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
           >
             <Share2 size={13} className="text-blue-600 shrink-0" />
             <span>Refer &amp; Earn</span>
-            <span className="rounded-md bg-blue-100 px-1 py-0.2 text-[10px] font-extrabold text-blue-700 shrink-0">+25</span>
+            <span className="rounded-md bg-blue-100 px-1 py-0.2 text-[10px] font-extrabold text-blue-700 shrink-0">+<ReferralAmount /></span>
           </button>
         </div>
 
@@ -469,7 +470,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
             <Calendar size={13} className="text-slate-400" />
             <span>
               {o.deadline}{' '}
-              {o.isExpired || o.days <= 0 ? (
+              {!Number.isFinite(o.days) ? null : o.isExpired || o.days <= 0 ? (
                 <span className="font-semibold text-rose-600">· Closed</span>
               ) : (
                 `· ${o.days === 1 ? '1d left' : `${o.days}d left`}`
@@ -2847,12 +2848,7 @@ export const Layout: FC = () => {
   // Sync search state with URL query parameter
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const qParam = params.get('q');
-    if (location.pathname.startsWith('/opportunities') && qParam !== null) {
-      setNavSearchQuery(qParam);
-    } else if (!location.pathname.startsWith('/opportunities')) {
-      setNavSearchQuery('');
-    }
+    setNavSearchQuery(location.pathname === '/opportunities' ? params.get('q') || '' : '');
   }, [location.pathname, location.search]);
 
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {

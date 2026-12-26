@@ -28,14 +28,14 @@ const FAQ_DATA: FAQItem[] = [
     category: 'Rewards',
     question: 'What are Pixels and what can I do with them?',
     answer:
-      'Pixels are platform reputation points earned through active participation: signing up (+25), referring fellow builders (+25 per signup), and submitting new verified tech opportunities (+50). Pixels elevate your standing on the community Leaderboard and unlock exclusive profile badges.'
+      'Pixels are platform reputation points earned through active participation: referring fellow builders and submitting verified tech opportunities. Pixels elevate your standing on the community Leaderboard and unlock exclusive profile badges.'
   },
   {
     id: 'how-to-submit-opportunity',
     category: 'Submissions',
     question: 'How do I share or submit a new tech opportunity?',
     answer:
-      'Click the "+ Share Opportunity" button in the navigation bar or top header. Fill in the event title, category, official registration link, deadline, and eligibility. Once verified by our moderators, your listing will be published and 50 Pixels will be credited to your account.'
+      'Click the "+ Share Opportunity" button in the navigation bar or top header. Fill in the event title, category, official registration link, deadline (if applicable), and eligibility. Once verified by our moderators, your listing will be published and 50 Pixels will be credited to your account.'
   },
   {
     id: 'is-pixel-minds-free',

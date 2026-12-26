@@ -220,7 +220,7 @@ export const SearchableOpportunitySelector: React.FC<SearchableOpportunitySelect
             title: data.title,
             org: data.organizer,
             cat: data.category,
-            deadline: dInfo?.formattedDeadline || data.deadline,
+            deadline: dInfo?.formattedDeadline || 'Rolling',
             mode: data.mode ? data.mode.charAt(0).toUpperCase() + data.mode.slice(1) : undefined,
             status: data.status
           });

@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Layout } from './ui';
 import { Landing, Opportunities, OppDetail, Feed, Profile, Leaderboard, Admin, FAQ, Support } from './pages';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -130,6 +130,8 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             {/* Public Routes */}
+            <Route path="/pixels" element={<Navigate replace to="/profile?tab=Pixel+History" />} />
+            <Route path="/referrals" element={<Navigate replace to="/profile?tab=Referrals" />} />
             <Route path="/" element={<Landing />} />
             <Route path="/explore" element={<Explore />} />
             <Route path="/opportunities" element={<Opportunities />} />

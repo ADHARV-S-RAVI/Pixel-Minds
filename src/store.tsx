@@ -1,3 +1,4 @@
+import { ReferralAmount } from './contexts/Rewards';
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode, FC } from 'react';
 import { Copy, Check, X, MessageCircle, Send, MoreHorizontal, Share2 } from '@/components/Icons';
@@ -187,7 +188,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
       if (a.includes(idStr)) return a;
       const n = [...a, idStr];
       sv('pm_applied', n);
-      say('Registration opened! Complete registration, then confirm in My Applications after 3 mins to claim +10 Pixels.');
+      say('Registration opened! Complete registration, then confirm in My Applications after 3 mins.');
       return n;
     });
   };
@@ -230,7 +231,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
       }
     }
 
-    say('Registration opened! Complete registration, then confirm in My Applications after 3 mins to claim +10 Pixels.');
+    say('Registration opened! Complete registration, then confirm in My Applications after 3 mins.');
   };
 
   const addPost = (p: any) => {
@@ -258,7 +259,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
       document.execCommand('copy');
       a.remove();
     }
-    say('Link copied · +25 Pixels when a friend joins');
+    say('Referral link copied');
     setOk(true);
     setTimeout(() => setOk(false), 1800);
   };
@@ -347,9 +348,9 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
               <div className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500/10 dark:bg-sky-400/10 border border-sky-500/20 dark:border-sky-400/20 px-3.5 py-1.5 text-sky-700 dark:text-sky-300">
                 <PixelMark s={8} />
-                <span className="text-sm font-extrabold">+25 Pixels</span>
+                <span className="text-sm font-extrabold">+<ReferralAmount /> Pixels</span>
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-400">per friend who joins</span>
-                {ok && <span className="pm-rise absolute -top-2 right-2 text-xs font-extrabold text-sky-500">+25</span>}
+                {ok && <span className="pm-rise absolute -top-2 right-2 text-xs font-extrabold text-sky-500">+<ReferralAmount /></span>}
               </div>
             </div>
 
@@ -443,7 +444,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
             </div>
             <h3 className="text-lg font-extrabold text-[#0e1b33] dark:text-white mb-2">Refer &amp; Earn Pixels</h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-              Sign up for a Pixel Minds account to get your unique referral link and earn +25 Pixels for every friend who joins.
+              Sign up for a Pixel Minds account to get your unique referral link and earn +<ReferralAmount /> Pixels for every friend who joins.
             </p>
             <div className="flex flex-col items-center gap-3">
               <a

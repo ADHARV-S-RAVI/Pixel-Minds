@@ -24,7 +24,7 @@ import { SubmissionDetailModal } from '../components/SubmissionDetailModal';
 import type { Opportunity } from '../types';
 
 export function Applications() {
-  const { user, userProfile, refreshProfile, incrementPixels } = useAuth();
+  const { user, userProfile } = useAuth();
   const { say } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -95,11 +95,7 @@ export function Applications() {
       );
       say(res.message);
       if (res.success) {
-        if (incrementPixels && res.pixelsRewarded > 0) {
-          incrementPixels(res.pixelsRewarded);
-        }
         loadApplications();
-        if (refreshProfile) await refreshProfile();
       }
     } catch (err: any) {
       say(err?.message || 'Failed to confirm registration');
@@ -117,7 +113,7 @@ export function Applications() {
           </div>
           <h2 className="text-xl font-black tracking-tight">Sign in to View Your Applications</h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Track your registrations, claim +10 Pixels on verified programs, and review feedback on submitted opportunities.
+            Track your registrations and review feedback on submitted opportunities.
           </p>
           <Link
             to="/login"
@@ -154,7 +150,7 @@ export function Applications() {
               Applications & Submissions
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-              Manage your opportunity registrations, claim Pixel rewards, and monitor submitted events.
+              Manage your opportunity registrations and monitor submitted events.
             </p>
           </div>
         </div>
@@ -232,10 +228,10 @@ export function Applications() {
               </p>
             </div>
             <div className="rounded-2xl pm-glass-card p-3.5">
-              <p className="text-[10px] font-bold text-blue-600 dark:text-sky-400 uppercase tracking-wider">Pixels Claimed</p>
+              <p className="text-[10px] font-bold text-blue-600 dark:text-sky-400 uppercase tracking-wider">Past registration rewards</p>
               <p className="font-extrabold text-blue-600 dark:text-sky-400 text-lg mt-0.5 flex items-center gap-1">
                 <Coins size={14} />
-                <span>+{userApplications.filter((a) => a.rewardClaimed).reduce((sum, a) => sum + (a.pixelsRewarded || 10), 0)}</span>
+                <span>+{userApplications.filter((a) => a.rewardClaimed).reduce((sum, a) => sum + (a.pixelsRewarded ?? 0), 0)}</span>
               </p>
             </div>
           </div>
@@ -254,7 +250,7 @@ export function Applications() {
                 You haven't applied for any opportunities yet
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                Browse hackathons, internships, and fellowships. Click "Apply on Official Site" to track your applications and unlock +10 Pixels per registration!
+                Browse hackathons, internships, and fellowships. Click "Apply on Official Site" to track your applications and confirm registrations!
               </p>
               <Link
                 to="/opportunities"
@@ -300,7 +296,7 @@ export function Applications() {
                         {isConfirmed ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20">
                             <CheckCircle2 size={13} />
-                            <span>Registered (+10 Pixels)</span>
+                            <span>Registered</span>
                           </span>
                         ) : isReadyToConfirm ? (
                           <button
@@ -309,7 +305,7 @@ export function Applications() {
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition cursor-pointer"
                           >
                             <CheckCircle2 size={13} />
-                            <span>{confirmingAppId === app.id ? 'Confirming...' : 'Confirm Registration & Claim +10'}</span>
+                            <span>{confirmingAppId === app.id ? 'Confirming...' : 'Confirm Registration'}</span>
                           </button>
                         ) : (
                           <div className="space-y-1">
@@ -438,6 +434,12 @@ export function Applications() {
                       </div>
                     </div>
 
+                    {isPending && (
+                      <Link to={`/submit?edit=${sub.id}`} onClick={e => e.stopPropagation()}
+                        className="inline-block text-sm font-bold text-blue-600 dark:text-sky-400 underline">
+                        Edit submission
+                      </Link>
+                    )}
                     {/* Reviewer Feedback Callout */}
                     {sub.adminNotes && (
                       <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-0.5">

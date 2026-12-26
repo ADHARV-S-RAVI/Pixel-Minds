@@ -60,7 +60,7 @@ export const initialOpps: Opp[] = VERIFIED_OPPORTUNITIES.map((v: VerifiedOpportu
     days: deadlineInfo.daysRemaining,
     rawDeadline: v.deadline,
     isExpired: deadlineInfo.isExpired,
-    prize: v.prize !== 'Not specified' ? v.prize : (v.stipend !== 'Not specified' ? v.stipend : 'Certificate'),
+    prize: v.prize !== 'Not specified' ? v.prize : (v.stipend !== 'Not specified' ? v.stipend : ''),
     skills: v.skills,
     description: v.description,
     officialUrl: v.applyUrl,

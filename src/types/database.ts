@@ -136,7 +136,7 @@ export type Database = {
           description: string;
           category: string;
           organizer: string;
-          deadline: string;
+          deadline: string | null;
           start_date: string | null;
           end_date: string | null;
           mode: 'online' | 'offline' | 'hybrid';
@@ -165,7 +165,7 @@ export type Database = {
           description: string;
           category: string;
           organizer: string;
-          deadline: string;
+          deadline: string | null;
           start_date?: string | null;
           end_date?: string | null;
           mode?: 'online' | 'offline' | 'hybrid';
@@ -194,7 +194,7 @@ export type Database = {
           description?: string;
           category?: string;
           organizer?: string;
-          deadline?: string;
+          deadline?: string | null;
           start_date?: string | null;
           end_date?: string | null;
           mode?: 'online' | 'offline' | 'hybrid';
@@ -993,6 +993,14 @@ export type Database = {
       };
     };
     Functions: {
+      admin_pixel_totals: {
+        Args: Record<string, never>;
+        Returns: { users: number; issued: number; spent: number; deducted: number };
+      };
+      edit_pending_submission: {
+        Args: { p_id: string; p_fields: Json };
+        Returns: Database['public']['Tables']['submissions']['Row'];
+      };
       complete_profile_onboarding: {
         Args: {
           p_full_name: string;

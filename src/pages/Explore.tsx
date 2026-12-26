@@ -1,3 +1,4 @@
+import { renderWithHashtags } from '../utils/text';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Compass, ChevronLeft, ChevronRight, Calendar, Clock, MapPin,
@@ -290,7 +291,7 @@ export function Explore() {
 
   const filteredOpportunities = useMemo(() => {
     const filtered = opportunities.filter((opp) => {
-      const isExpired = opp.deadline <= now;
+      const isExpired = opp.deadline !== 0 && opp.deadline <= now;
       if (isExpired) return false;
 
       if (selectedCategory !== 'All') {
@@ -780,7 +781,7 @@ export function Explore() {
 
                             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 pointer-events-none">
                               <Clock size={12} className="text-amber-400" />
-                              <span>Deadline: {formatDate(opp.deadline)}</span>
+                              <span>Deadline: {opp.deadline ? formatDate(opp.deadline) : 'Rolling'}</span>
                             </div>
 
                             {opp.prize && (
@@ -1137,7 +1138,7 @@ export function Explore() {
                   <span>Deadline</span>
                 </p>
                 <p className="text-xs font-extrabold text-[#0e1b33] dark:text-white mt-1">
-                  {formatDate(activeDetailOpp.deadline)}
+                  {activeDetailOpp.deadline ? formatDate(activeDetailOpp.deadline) : 'Rolling'}
                 </p>
               </div>
 
@@ -1167,7 +1168,7 @@ export function Explore() {
                 About this Opportunity
               </h4>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                {activeDetailOpp.description}
+                <span className="[overflow-wrap:anywhere]">{renderWithHashtags(activeDetailOpp.description)}</span>
               </p>
             </div>
 
