@@ -5,10 +5,17 @@ The PWA installs from the HTTPS site. Choose **Install Pixel Minds** in the foot
 open the site in Safari, select **Share → Add to Home Screen**, then launch the installed app.
 The site offers installation once per page load until installation is detected. Dismissing
 the offer lasts through in-app navigation. On the installed app,
-signed-in users with undecided permission get a separate one-time invitation when the
-push server is configured. Tap **Enable notifications** to request OS permission.
-Use **Notifications** or **Settings → Device notifications** to opt in later on each device.
-If permission is denied, allow notifications in site settings and reload.
+signed-in users can tap **Enable notifications** and accept the phone’s permission
+request. This subscribes and registers the device immediately. Neither the website
+nor a test alert is required. **Notifications** and **Settings → Device notifications**
+offer the same control.
+
+If permission was already granted, the installed app checks the subscription on
+sign-in and on return to the foreground. It retries interrupted registrations
+when connectivity returns. **Turn off alerts** persists even if the OS permission
+remains granted. Signing out removes the subscription from the device. A different
+account must opt in separately. If permission is denied, allow alerts in the phone's
+settings and return to the installed app.
 
 ## Inbox works but the phone is silent
 
@@ -35,13 +42,13 @@ A result of `webhook` means a dashboard trigger was detected, `relay` means the 
 Vault route is configured, and `missing` means no supported route was detected. Detection
 cannot validate the remote URL, credentials or delivery.
 
-On the signed-in phone, choose **Settings → Device notifications → Test push**.
+For an optional diagnostic, choose **Settings → Device notifications → Troubleshoot → Test push**.
 The test creates one inbox message for the current account and alerts its subscribed
 devices. It is limited to once a minute. Keep the screen open for up to 15 seconds.
 Only a matching service worker acknowledgement or browser notification counts as
 confirmation. If the browser confirms but there is no banner, check OS notification
 permissions, banner settings, Focus / Do Not Disturb and background restrictions.
-If the signing key changed, tap **Reconnect alerts**. For a closed-app check use step 5.
+If automatic recovery fails, tap **Retry**. For a closed-app check use step 5.
 
 ## Configure a staging deployment first
 

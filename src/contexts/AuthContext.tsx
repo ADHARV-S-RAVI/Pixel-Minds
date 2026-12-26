@@ -660,7 +660,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionStorage.removeItem('pm_google_signup_pending');
       localStorage.removeItem('pm_google_signup_pending');
     }
-    if (scope !== 'others') await disablePush().catch(() => {});
+    if (scope !== 'others') await disablePush('logout').catch(() => {});
     const { error } = await supabase.auth.signOut({ scope });
     if (error) throw error;
     if (scope !== 'others') {
