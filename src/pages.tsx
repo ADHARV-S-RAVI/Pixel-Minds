@@ -55,6 +55,8 @@ import { SubmissionDetailModal } from './components/SubmissionDetailModal';
 import { ReportModal } from './components/ReportModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { FAQSection } from './components/FAQSection';
+import { ExternalListings, useListingTime } from './components/ExternalListings';
+import { findListings } from './data/externalListings';
 import { getCategoryMeta } from './utils/meta';
 import { renderWithHashtags, safeRedirectUrl, safeUrl } from './utils/text';
 import { containsProfanity } from './utils/moderation';
@@ -267,7 +269,8 @@ export function Landing() {
     return () => { active = false; };
   }, []);
 
-  // If an opportunity is marked featured by admin, prioritize it in featured/trending
+  const external = findListings({ existing: allOpps }, useListingTime());
+  // Prioritize admin features in trending.
   const featuredOpps = allOpps.filter(o => o.featured);
   const [featuredIndex, setFeaturedIndex] = useState(0);
 
@@ -497,6 +500,7 @@ export function Landing() {
               const metaInfo = getCategoryMeta(c);
               const I = metaInfo.Icon;
               const count = counts?.get(c) ?? 0;
+              const extra = external.filter(row => row.category === c).length;
               return (
                 <Link key={c} to={'/opportunities?cat=' + encodeURIComponent(c)} className="group min-w-0 [overflow-wrap:anywhere]">
                   <div className="rounded-2xl pm-glass-card border border-white/90 p-4 shadow-2xs transition-all duration-200 group-hover:-translate-y-1 group-hover:border-blue-400/50 group-hover:shadow-md">
@@ -504,13 +508,15 @@ export function Landing() {
                       <I size={18} />
                     </div>
                     <p className="text-xs font-bold text-[#0e1b33] dark:text-white group-hover:text-blue-600 dark:group-hover:text-sky-400 transition">{c}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{counts ? count + ' listed' : failed ? 'Unavailable' : 'Loading…'}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{counts ? count + ' listed' : failed ? 'Unavailable' : 'Loading…'}{extra > 0 && <span className="block font-bold text-blue-600 dark:text-sky-300">{extra} external</span>}</p>
                   </div>
                 </Link>
               );
             })}
           </div>
         </section>
+
+        <ExternalListings items={external} preview />
 
         {/* Upcoming Hackathons & Competitions */}
         <section>
@@ -754,6 +760,15 @@ export function Opportunities() {
     return saved.length + savedPosts.length;
   }, [saved, savedPosts]);
   const list = firestoreOpps;
+  const listingTime = useListingTime();
+  const external = isSavedFilter || currentPage !== 1 ? [] : findListings({
+    category: c, query: debouncedQ, mode: m, days: d, existing: list
+  }, listingTime);
+  useEffect(() => {
+    if (!loading && location.hash === '#external-listings') {
+      document.getElementById('external-listings')?.scrollIntoView();
+    }
+  }, [loading, location.hash]);
 
   useEffect(() => {
     if (!loading) setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil(totalCount / PAGE_SIZE))));
@@ -879,10 +894,15 @@ export function Opportunities() {
         </select>
 
         <span className="shrink-0 sm:ml-auto self-center text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap pl-2">
-          <b className="text-blue-600 dark:text-sky-400 font-extrabold">{totalCount}</b> opportunities available
+          <b className="text-blue-600 dark:text-sky-400 font-extrabold">{totalCount}</b> listed{external.length > 0 && <> · {external.length} external</>}
         </span>
       </div>
 
+      {external.length > 0 && list.length > 0 && (
+        <a href="#external-listings" className="inline-block text-sm text-blue-600 dark:text-sky-300 font-bold">
+          Browse {external.length} external opportunities
+        </a>
+      )}
       {/* Grid List */}
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
@@ -924,7 +944,8 @@ export function Opportunities() {
         </div>
       )}
 
-      {!list.length && (!isSavedFilter || !savedPosts.length) && !loading && (
+      <ExternalListings key={[c, debouncedQ, m, d].join(":")} items={external} />
+      {!external.length && !list.length && (!isSavedFilter || !savedPosts.length) && !loading && (
         <Card className="py-16 text-center pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
           {isSavedFilter ? (
             <div className="space-y-3">
