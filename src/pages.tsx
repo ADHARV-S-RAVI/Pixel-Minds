@@ -1,4 +1,5 @@
 import { ReferralAmount } from './contexts/Rewards';
+import { RecipientPicker } from './components/RecipientPicker';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
@@ -3748,7 +3749,7 @@ export function Admin() {
       say('Title and message are required.');
       return;
     }
-    if (notifTarget === 'user' && !notifTargetUserId) {
+    if (notifTarget === 'user' && !usersList.some(u => u.id === notifTargetUserId)) {
       say('Please select a specific recipient user.');
       return;
     }
@@ -4678,7 +4679,10 @@ export function Admin() {
                       <label className="text-xs font-semibold text-[#5D574F] block mb-1">Target Audience</label>
                       <select
                         value={notifTarget}
-                        onChange={(e: any) => setNotifTarget(e.target.value)}
+                        onChange={e => {
+                          setNotifTargetUserId('');
+                          setNotifTarget(e.target.value as typeof notifTarget);
+                        }}
                         className="w-full rounded-xl border border-black/10 p-2.5 text-xs outline-none focus:border-[#C5A059] bg-white/80 text-[#16171D]"
                       >
                         <option value="self">Only me (test)</option>
@@ -4704,22 +4708,7 @@ export function Admin() {
                   </div>
 
                   {notifTarget === 'user' && (
-                    <div>
-                      <label className="text-xs font-semibold text-[#5D574F] block mb-1">Select Registered Recipient</label>
-                      <select
-                        value={notifTargetUserId}
-                        onChange={e=>setNotifTargetUserId(e.target.value)}
-                        className="w-full rounded-xl border border-black/10 p-2.5 text-xs outline-none focus:border-[#C5A059] bg-white/80 text-[#16171D]"
-                        required
-                      >
-                        <option value="">-- Choose a user --</option>
-                        {usersList.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.displayName || 'User'} ({u.email})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <RecipientPicker users={usersList} value={notifTargetUserId} onChange={setNotifTargetUserId} />
                   )}
 
                   <div>
@@ -4746,7 +4735,7 @@ export function Admin() {
                   </div>
 
                   <div className="flex justify-end gap-2 pt-2 border-t border-black/8">
-                    <Btn type="button" disabled={sendingNotif} v="outline" onClick={() => { setNotifTarget('self'); setShowCreateNotif(false); }} className="!text-xs !rounded-full !px-4">Cancel</Btn>
+                    <Btn type="button" disabled={sendingNotif} v="outline" onClick={() => { setNotifTarget('self'); setNotifTargetUserId(''); setShowCreateNotif(false); }} className="!text-xs !rounded-full !px-4">Cancel</Btn>
                     <Btn type="submit" disabled={sendingNotif} className="!text-xs !rounded-full !px-5 inline-flex items-center gap-1.5">
                       <Send size={13} />
                       <span>{sendingNotif ? 'Sending…' : notifTarget === 'self' ? 'Send test' : notifTarget === 'everyone' ? 'Send to everyone' : 'Send notification'}</span>
