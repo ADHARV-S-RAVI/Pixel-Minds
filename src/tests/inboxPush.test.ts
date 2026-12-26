@@ -79,3 +79,41 @@ test('inbox dismissal and device registration are scoped to the recipient and se
   await db.exec(`SET ROLE authenticated; SELECT my_web_push_device('remove','${endpoint}'); RESET ROLE`);
   assert.equal(await one('SELECT * FROM web_push_devices'), undefined);
 });
+
+test('admin manual sends support self, individual and broadcast inbox delivery', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const schema = readFileSync('supabase/schema.sql', 'utf8');
+  const patch = readFileSync('supabase/migrations/20261218120000_admin_notification_delivery.sql', 'utf8');
+  const admin = '00000000-0000-4000-8000-000000000001';
+  const other = '00000000-0000-4000-8000-000000000002';
+  await db.exec(`
+    CREATE ROLE authenticated;
+    CREATE ROLE anon;
+    CREATE SCHEMA auth;
+    CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    INSERT INTO auth.users VALUES ('${admin}'), ('${other}');
+    CREATE TABLE profiles AS SELECT id FROM auth.users;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT '${admin}'::uuid $$;
+    CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
+  `);
+  for (const table of ['notifications','user_notifications']) {
+    const start = schema.indexOf('CREATE TABLE IF NOT EXISTS public.' + table + ' (');
+    await db.exec(schema.slice(start, schema.indexOf('\n);', start) + 3));
+  }
+  await db.exec(patch);
+  await db.exec('SET ROLE authenticated');
+  await assert.rejects(db.query("SELECT send_notification_rpc('Test','Message')"), /Access denied/);
+  await db.exec('RESET ROLE; CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$');
+  for (const recipient of [admin, other, null]) {
+    await db.exec('SET ROLE authenticated');
+    const { rows: [sent] } = await db.query<{id: string; count: number}>(`
+      SELECT response->>'notification_id' AS id, (response->>'recipients_count')::int AS count
+      FROM send_notification_rpc('Test','Message',p_target_user_id => $1) AS response`, [recipient]);
+    await db.exec('RESET ROLE');
+    const expected = recipient ? [recipient] : [admin, other];
+    assert.equal(sent.count, expected.length);
+    const inbox = await db.query('SELECT user_id FROM user_notifications WHERE notification_id=$1 ORDER BY user_id', [sent.id]);
+    assert.deepEqual(inbox.rows, expected.map(user_id => ({user_id})));
+  }
+});
