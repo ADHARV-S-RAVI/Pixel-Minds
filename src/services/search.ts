@@ -34,9 +34,10 @@ export interface SearchResults {
  */
 export const searchGlobal = async (
   query: string,
-  limitPerCategory = 5
+  limitPerCategory = 5,
+  signal: AbortSignal = new AbortController().signal
 ): Promise<SearchResults> => {
-  const clean = query.trim().replace(/[%_]/g, '');
+  const clean = query.replace(/[%_,().\\\x22]/g, ' ').trim();
   if (!clean || clean.length < 2) {
     return { people: [], opportunities: [], posts: [] };
   }
@@ -48,15 +49,16 @@ export const searchGlobal = async (
         .from('public_profiles')
         .select('id, full_name, username, avatar_url, bio')
         .or(`full_name.ilike.%${clean}%,username.ilike.%${clean}%`)
-        .limit(limitPerCategory),
+        .limit(limitPerCategory).abortSignal(signal),
 
       // 2. Search Published Opportunities
       supabase
         .from('opportunities')
-        .select('id, title, organizer, category, deadline, mode, official_url')
+        .select('id, title, organizer, category, deadline, mode, apply_url')
         .eq('status', 'published')
+        .or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`)
         .or(`title.ilike.%${clean}%,organizer.ilike.%${clean}%`)
-        .limit(limitPerCategory),
+        .limit(limitPerCategory).abortSignal(signal),
 
       // 3. Search Published Community Posts
       supabase
@@ -64,7 +66,7 @@ export const searchGlobal = async (
         .select('id, title, text, author_name, category, created_at')
         .eq('status', 'published')
         .or(`text.ilike.%${clean}%,author_name.ilike.%${clean}%`)
-        .limit(limitPerCategory)
+        .limit(limitPerCategory).abortSignal(signal)
     ]);
 
     let rawPeople: any[] | null = peopleRes.data;
@@ -74,7 +76,7 @@ export const searchGlobal = async (
         .select('id, full_name, avatar_url, role, bio')
         .eq('is_suspended', false)
         .ilike('full_name', `%${clean}%`)
-        .limit(limitPerCategory);
+        .limit(limitPerCategory).abortSignal(signal);
       rawPeople = fallback.data;
     }
 
@@ -100,7 +102,7 @@ export const searchGlobal = async (
       category: o.category,
       deadline: typeof o.deadline === 'number' ? o.deadline : (o.deadline ? new Date(o.deadline).getTime() : undefined),
       mode: o.mode,
-      officialUrl: o.official_url
+      officialUrl: o.apply_url
     }));
 
     const posts = (postsRes.data || []).map((p: any) => ({
@@ -114,7 +116,7 @@ export const searchGlobal = async (
 
     return { people, opportunities, posts };
   } catch (err) {
-    console.warn('[searchGlobal] Search query failure:', err);
+    if (!signal.aborted) console.warn('[searchGlobal] Search query failure:', err);
     return { people: [], opportunities: [], posts: [] };
   }
 };

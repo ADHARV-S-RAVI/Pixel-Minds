@@ -176,6 +176,12 @@ export {
 // ==========================================
 // DASHBOARD METRICS SERVICE
 // ==========================================
+export async function getAdminPixelTotals() {
+  const { data, error } = await supabase.rpc('admin_pixel_totals', {});
+  if (error) throw error;
+  return data;
+}
+
 export interface AdminMetrics {
   totalUsers: number;
   publishedOpportunities: number;
@@ -205,21 +211,20 @@ export const getRealAdminMetrics = async (
     applyClicks += o.applyClicks || 0;
   });
 
-  let totalPixels = 0;
+  const totals = await getAdminPixelTotals();
   let totalReferrals = 0;
 
   users.forEach(u => {
-    totalPixels += u.pixels || 0;
     totalReferrals += u.referrals || 0;
   });
 
   return {
-    totalUsers: users.length,
+    totalUsers: totals.users,
     publishedOpportunities: published,
     pendingSubmissions: pending,
     communityPosts: posts.length,
     totalReferrals,
-    pixelsIssued: totalPixels,
+    pixelsIssued: totals.issued,
     totalViews: views,
     totalApplyClicks: applyClicks,
     totalReports: 0

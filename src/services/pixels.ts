@@ -39,7 +39,7 @@ export const getRewardConfig = async (): Promise<RewardConfig> => {
       shareOpportunity: data.share_opportunity ?? DEFAULT_REWARD_CONFIG.shareOpportunity,
       submitOpportunity: data.submit_opportunity ?? DEFAULT_REWARD_CONFIG.submitOpportunity,
       approvedOpportunity: data.approved_opportunity ?? DEFAULT_REWARD_CONFIG.approvedOpportunity,
-      referralSignup: data.referral_signup ?? DEFAULT_REWARD_CONFIG.referralSignup,
+      referralSignup: data.referral_signup > 0 ? data.referral_signup : DEFAULT_REWARD_CONFIG.referralSignup,
       validReport: data.valid_report ?? DEFAULT_REWARD_CONFIG.validReport,
       dailyActivity: data.daily_activity ?? DEFAULT_REWARD_CONFIG.dailyActivity,
       profileCompletion: data.profile_completion ?? DEFAULT_REWARD_CONFIG.profileCompletion ?? 10
@@ -78,6 +78,7 @@ export const updateRewardConfig = async (
     console.error('Failed to update reward_config in Supabase:', error.message);
     throw new Error(error.message);
   }
+  window.dispatchEvent(new Event('rewards-changed'));
 };
 
 // ==========================================
@@ -131,7 +132,9 @@ export const getPixelTransactions = async (userId?: string): Promise<PixelTransa
       amount: row.amount,
       action: row.action || undefined,
       reason: row.reason && !row.reason.startsWith('feed_') ? row.reason : (row.action || 'Community activity reward'),
-      type: row.type,
+      // The ledger engine represents every negative delta as a spend.
+      type: row.action === 'referral_reversal' || row.action?.startsWith('Admin Deduction')
+        ? 'adjustment' : row.type,
       idempotencyKey: (row as any).idempotency_key || undefined,
       createdAt: new Date(row.created_at).getTime()
     }));

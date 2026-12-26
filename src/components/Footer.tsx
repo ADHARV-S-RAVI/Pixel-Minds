@@ -9,6 +9,30 @@ const EXCLUDED_PATHS = [
   '/admin/login',
 ];
 
+interface InstallEvent extends Event {
+  prompt(): Promise<void>;
+}
+
+function InstallApp() {
+  const [prompt, setPrompt] = React.useState<InstallEvent>();
+  React.useEffect(() => {
+    const ready = (event: Event) => {
+      event.preventDefault();
+      setPrompt(event as InstallEvent);
+    };
+    const clear = () => setPrompt(undefined);
+    window.addEventListener('beforeinstallprompt', ready);
+    window.addEventListener('appinstalled', clear);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', ready);
+      window.removeEventListener('appinstalled', clear);
+    };
+  }, []);
+  if (!prompt) return null;
+  return <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white"
+    onClick={() => { void prompt.prompt(); setPrompt(undefined); }}>Install Pixel Minds</button>;
+}
+
 export function Footer() {
   const location = useLocation();
   const currentYear = React.useMemo(() => new Date().getFullYear(), []);
@@ -38,6 +62,7 @@ export function Footer() {
       <div className="w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#07101f]/70 backdrop-blur-sm px-4 py-4 sm:px-6 sm:py-5 shadow-xs transition-colors">
         {/* Top Section */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4">
+          <InstallApp />
           {/* Left: Logo, Name & Tagline */}
           <div className="space-y-1">
             <Link to="/" className="inline-flex items-center gap-2 group">

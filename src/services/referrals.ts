@@ -73,7 +73,7 @@ export const getUserReferrals = async (userId: string): Promise<Referral[]> => {
         referrerId: r.referrer_id,
         referredUserId: r.referred_user_id,
         referralCode: r.referral_code,
-        pixelsRewarded: r.pixels_rewarded || 25,
+        pixelsRewarded: r.pixels_rewarded ?? 0,
         opportunityId: r.opportunity_id,
         status: (r.status as 'pending' | 'completed' | 'rejected') || 'completed',
         referredUserName: userProfile?.full_name || 'New Member',
@@ -100,7 +100,7 @@ export const getReferralStats = async (
   const joinedCount = referrals.filter((r) => r.status === 'completed').length;
   const pixelsEarned = referrals
     .filter((r) => r.status === 'completed')
-    .reduce((sum, r) => sum + (r.pixelsRewarded || 25), 0);
+    .reduce((sum, r) => sum + (r.pixelsRewarded ?? 0), 0);
 
   return { referredCount, joinedCount, pixelsEarned };
 };

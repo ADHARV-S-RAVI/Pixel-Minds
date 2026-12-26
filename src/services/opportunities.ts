@@ -94,7 +94,7 @@ const mapSubmissionRow = (row: SubmissionRow): Opportunity => ({
   description: row.description,
   category: row.category,
   organizer: row.organizer,
-  deadline: row.deadline ? new Date(row.deadline).getTime() : Date.now(),
+  deadline: row.deadline ? new Date(row.deadline).getTime() : 0,
   startDate: row.start_date ? new Date(row.start_date).getTime() : Date.now(),
   endDate: row.end_date ? new Date(row.end_date).getTime() : Date.now(),
   hasScheduledDates: Boolean(row.start_date && row.end_date),
@@ -128,7 +128,7 @@ const toUpdatePayload = (data: Partial<Opportunity>): OpportunityUpdate => {
   if (data.description !== undefined) row.description = data.description;
   if (data.category !== undefined) row.category = data.category;
   if (data.organizer !== undefined) row.organizer = data.organizer;
-  if (data.deadline !== undefined) row.deadline = new Date(parseDateInputToTimestamp(data.deadline)).toISOString();
+  if (data.deadline !== undefined) row.deadline = data.deadline ? new Date(parseDateInputToTimestamp(data.deadline)).toISOString() : null;
   if (data.startDate !== undefined) row.start_date = new Date(parseDateInputToTimestamp(data.startDate)).toISOString();
   if (data.endDate !== undefined) row.end_date = new Date(parseDateInputToTimestamp(data.endDate)).toISOString();
   if (data.location !== undefined) row.location = data.location;
@@ -187,7 +187,7 @@ export const getPublishedOpportunities = async (
     .from('opportunities')
     .select('*', { count: 'exact' })
     .eq('status', 'published')
-    .gt('deadline', new Date().toISOString())
+    .or(`deadline.is.null,deadline.gt.${new Date().toISOString()}`)
     .neq('id', '38bee408-e867-497e-a94d-ac423b317297')
     .not('title', 'ilike', '%wow india%');
 
@@ -356,7 +356,7 @@ export const incrementApplyClicks = async (id: string) => {
  * Submit an opportunity for review. Creates a row in `submissions` (status = pending).
  * Normal users cannot publish directly — RLS enforces this.
  */
-export const submitOpportunity = async (userId: string, data: Partial<Opportunity>) => {
+export const submitOpportunity = async (userId: string, data: Partial<Opportunity>, editId?: string) => {
   // Verify active session user from Supabase client to guarantee matching auth.uid() in RLS
   const { data: sessionData } = await supabase.auth.getSession();
   let authUserId = sessionData?.session?.user?.id;
@@ -385,10 +385,6 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
   if (!data.description?.trim()) {
     throw new Error('Description is required.');
   }
-  if (!data.deadline) {
-    throw new Error('Application deadline is required.');
-  }
-
   // Strict backend date validation
   const dateVal = validateOpportunityDates({
     startDate: data.startDate,
@@ -399,7 +395,7 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
     throw new Error(dateVal.error || 'Invalid opportunity dates.');
   }
 
-  const parsedDeadline = parseDateInputToTimestamp(data.deadline);
+  const parsedDeadline = data.deadline ? parseDateInputToTimestamp(data.deadline) : null;
   const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : Date.now();
   const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : (data.startDate ? parsedStartDate + 86400000 : Date.now() + 86400000);
 
@@ -409,7 +405,7 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
     description: data.description.trim(),
     category: data.category || 'Other',
     organizer: data.organizer.trim(),
-    deadline: new Date(parsedDeadline).toISOString(),
+    deadline: parsedDeadline ? new Date(parsedDeadline).toISOString() : null,
     start_date: new Date(parsedStartDate).toISOString(),
     end_date: new Date(parsedEndDate).toISOString(),
     location: data.location?.trim() || '',
@@ -424,6 +420,14 @@ export const submitOpportunity = async (userId: string, data: Partial<Opportunit
     additional_info: data.additionalInfo?.trim() || '',
     status: 'pending' as const
   };
+
+  if (editId) {
+    const { data: saved, error } = await supabase.rpc('edit_pending_submission', {
+      p_id: editId, p_fields: payload
+    });
+    if (error) throw new Error(error.message);
+    return mapSubmissionRow(saved);
+  }
 
   const { data: result, error } = await supabase
     .from('submissions')
@@ -746,7 +750,7 @@ export const updateOpportunityAdmin = async (
         description: updates.description || submission.description,
         category: updates.category || submission.category,
         organizer: updates.organizer || submission.organizer,
-        deadline: updates.deadline ? new Date(updates.deadline).toISOString() : (submission.deadline || new Date(Date.now() + 86400000 * 7).toISOString()),
+        deadline: updates.deadline === undefined ? submission.deadline : updates.deadline ? new Date(updates.deadline).toISOString() : null,
         start_date: updates.startDate ? new Date(updates.startDate).toISOString() : (submission.start_date || new Date().toISOString()),
         end_date: updates.endDate ? new Date(updates.endDate).toISOString() : (submission.end_date || new Date(Date.now() + 86400000).toISOString()),
         location: updates.location !== undefined ? updates.location : (submission.location || ''),
@@ -887,7 +891,7 @@ export const submitOpportunityAdmin = async (userId: string, data: Partial<Oppor
     throw new Error(dateVal.error || 'Invalid opportunity dates.');
   }
 
-  const parsedDeadline = data.deadline ? parseDateInputToTimestamp(data.deadline) : Date.now() + 86400000 * 7;
+  const parsedDeadline = data.deadline ? parseDateInputToTimestamp(data.deadline) : null;
   const parsedStartDate = data.startDate ? parseDateInputToTimestamp(data.startDate) : Date.now();
   const parsedEndDate = data.endDate ? parseDateInputToTimestamp(data.endDate) : (data.startDate ? parsedStartDate + 86400000 : Date.now() + 86400000);
 
@@ -896,7 +900,7 @@ export const submitOpportunityAdmin = async (userId: string, data: Partial<Oppor
     description: data.description || '',
     category: data.category || 'Other',
     organizer: data.organizer || '',
-    deadline: new Date(parsedDeadline).toISOString(),
+    deadline: parsedDeadline ? new Date(parsedDeadline).toISOString() : null,
     start_date: new Date(parsedStartDate).toISOString(),
     end_date: new Date(parsedEndDate).toISOString(),
     location: data.location || '',

@@ -1,3 +1,4 @@
+import { ReferralAmount } from '../contexts/Rewards';
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import {
@@ -1132,7 +1133,7 @@ export function Signup() {
                     {showReferralSection && (
                       <div className="mt-2 rounded-xl border border-blue-200/70 bg-white/60 p-3.5 space-y-2 dark:border-sky-400/15 dark:bg-slate-950/20">
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Reward the friend who invited you (+25 Pixels).
+                          Reward the friend who invited you (+<ReferralAmount /> Pixels).
                         </p>
                         <div className="flex gap-2">
                           <input

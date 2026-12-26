@@ -14,6 +14,7 @@ import {
   User,
   Mail
 } from '@/components/Icons';
+import { renderWithHashtags } from '../utils/text';
 import type { Opportunity } from '../types';
 import { parseOpportunityImages } from '../services/storage';
 
@@ -209,7 +210,7 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
                 <Calendar size={12} className="text-[#DFB76C]" /> Deadline
               </span>
               <p className="font-bold text-white mt-1">
-                {formatDate(submission.deadline)}
+                {submission.deadline ? formatDate(submission.deadline) : 'Rolling'}
               </p>
             </div>
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
@@ -233,7 +234,7 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
                 <Trophy size={12} className="text-[#DFB76C]" /> Prize / Reward
               </span>
               <p className="font-bold text-white truncate mt-1">
-                {submission.prize || 'Certificate'}
+                {submission.prize || 'Not specified'}
               </p>
             </div>
           </div>
@@ -280,8 +281,11 @@ export const SubmissionDetailModal: React.FC<SubmissionDetailModalProps> = ({
             <h4 className="text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
               Description
             </h4>
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-line">
-              {submission.description || 'No description provided.'}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+              {renderWithHashtags(submission.description || 'No description provided.')}
+              {submission.additionalInfo && (
+                <div className="mt-3 border-t border-white/10 pt-3">{renderWithHashtags(submission.additionalInfo)}</div>
+              )}
             </div>
           </div>
 

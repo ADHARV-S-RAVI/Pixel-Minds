@@ -430,7 +430,7 @@ export const notifyPixelChange = async ({
     title,
     message,
     type: 'pixel',
-    link: '/pixels',
+    link: '/profile?tab=Pixel+History',
     isRead: false,
     readAt: null,
     createdAt: Date.now()
@@ -448,7 +448,7 @@ export const notifyPixelChange = async ({
         title,
         message,
         type: 'pixel',
-        link: '/pixels',
+        link: '/profile?tab=Pixel+History',
         created_by: userId
       })
       .select('id')

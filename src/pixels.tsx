@@ -1,3 +1,4 @@
+import { ReferralAmount } from './contexts/Rewards';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -82,11 +83,11 @@ export function PixelGrid({ pct }: { pct: number }) {
   );
 }
 
-const steps: [any, string, string][] = [
+const steps: [any, React.ReactNode, string][] = [
   [Share2, '1. Share Opportunity', 'Send your unique link to peers'],
   [Eye, '2. Friend Visits', 'They explore the opportunity details'],
   [UserPlus, '3. Friend Joins', 'They create a Pixel Minds account'],
-  [Coins, '4. +25 Pixels Earned', 'Instantly credited to your balance']
+  [Coins, <>4. +<ReferralAmount /> Pixels Earned</>, 'Instantly credited to your balance']
 ];
 
 export function ReferralPanel() {
@@ -138,14 +139,14 @@ export function ReferralPanel() {
   const joinedCount = referrals.filter((r) => r.status === 'completed').length;
   const pixelsEarned = referrals
     .filter((r) => r.status === 'completed')
-    .reduce((sum, r) => sum + (r.pixelsRewarded || 25), 0);
+    .reduce((sum, r) => sum + (r.pixelsRewarded ?? 0), 0);
 
   if (!user) {
     return (
       <div className="rounded-3xl pm-glass-card bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 p-6 text-center shadow-sm text-slate-900 dark:text-slate-100 space-y-3">
         <h3 className="text-base font-bold">Login to access your referral link</h3>
         <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-          Sign in to your Pixel Minds account to generate your unique referral link, track invited friends, and earn +25 Pixels per signup.
+          Sign in to your Pixel Minds account to generate your unique referral link, track invited friends, and earn +<ReferralAmount /> Pixels per signup.
         </p>
         <a
           href="/login"
@@ -183,12 +184,12 @@ export function ReferralPanel() {
                 <span>Your Unique Referral Link</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                Share this link or your code <b className="font-mono text-blue-900 dark:text-blue-200 bg-blue-100/80 dark:bg-blue-500/20 px-1.5 py-0.5 rounded-md">{myReferralCode}</b> with friends. Earn <span className="font-bold text-amber-600 dark:text-amber-400">+25 Pixels</span> when they sign up!
+                Share this link or your code <b className="font-mono text-blue-900 dark:text-blue-200 bg-blue-100/80 dark:bg-blue-500/20 px-1.5 py-0.5 rounded-md">{myReferralCode}</b> with friends. Earn <span className="font-bold text-amber-600 dark:text-amber-400">+<ReferralAmount /> Pixels</span> when they sign up!
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100/70 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200/80 dark:border-blue-500/30">
-                +25 Pixels / Signup
+                +<ReferralAmount /> Pixels / Signup
               </span>
             </div>
           </div>
@@ -271,7 +272,7 @@ export function ReferralPanel() {
             <UserPlus size={28} className="mx-auto text-slate-300 mb-2" />
             <p className="font-bold text-xs text-slate-700">No referrals yet</p>
             <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
-              Share opportunities using your referral link to earn +25 Pixels when your friends sign up.
+              Share opportunities using your referral link to earn +<ReferralAmount /> Pixels when your friends sign up.
             </p>
           </div>
         ) : (
@@ -301,7 +302,7 @@ export function ReferralPanel() {
                   </div>
                   <div className="text-right">
                     <p className={`text-xs font-extrabold ${isCompleted ? 'text-blue-600' : 'text-slate-400'}`}>
-                      +{refItem.pixelsRewarded || 25} Pixels
+                      +{refItem.pixelsRewarded ?? 0} Pixels
                     </p>
                     <span
                       className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold capitalize ${
@@ -608,7 +609,7 @@ export function Leaderboard() {
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                 <span className="font-semibold text-slate-500">Earn Pixels:</span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] font-bold text-[#0e1b33] dark:text-slate-200">
-                 +25 Invite Peer
+                 +<ReferralAmount /> Invite Peer
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] font-bold text-[#0e1b33] dark:text-slate-200">
                   +50 Share Opportunity
@@ -836,7 +837,7 @@ export function Leaderboard() {
                 <UserPlus size={16} />
               </span>
               <span className="text-xs font-black text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200/60">
-                +25 Pixels
+                +<ReferralAmount /> Pixels
               </span>
             </div>
             <h3 className="text-xs font-bold text-[#0e1b33]">Refer a Friend</h3>

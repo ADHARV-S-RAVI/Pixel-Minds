@@ -147,14 +147,23 @@ export function renderWithHashtags(text: string | null | undefined): React.React
   // Sanitize to prevent HTML injection while preserving hashtags and mentions
   const safeText = sanitizeInput(text);
 
-  // Regex matches:
-  // 1. Email addresses (so they are preserved intact and not parsed as mentions)
-  // 2. Hashtags (#tag)
-  // 3. Mentions (@username) with username format: letters/numbers/underscore
-  const tokenRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|#[a-zA-Z0-9_-]{2,30}|@[a-zA-Z0-9_]{1,30}\b)/g;
+  // Match complete URLs before parsing fragments as hashtags.
+  const tokenRegex = /(https?:\/\/[^\s<>"\x27]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|#[a-zA-Z0-9_-]{2,30}|@[a-zA-Z0-9_]{1,30}\b)/g;
   const parts = safeText.split(tokenRegex);
 
   return parts.map((part, i) => {
+    if (/^https?:\/\//.test(part)) {
+      const label = part.replace(/[.,!?;:]+$/, '');
+      const href = safeUrl(label);
+      if (!href) return part;
+      return (
+        <React.Fragment key={i}>
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc"
+            className="text-blue-600 dark:text-sky-400 underline [overflow-wrap:anywhere]">{label}</a>
+          {part.slice(label.length)}
+        </React.Fragment>
+      );
+    }
     // If it's an ordinary email address, render as plain text
     if (part.includes('@') && part.includes('.') && !part.startsWith('@')) {
       return part;

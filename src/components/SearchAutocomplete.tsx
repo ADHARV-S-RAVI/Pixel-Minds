@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, ArrowRight, Tag, Building2, User as UserIcon, MessageSquare } from '@/components/Icons';
 import { useNavigate } from 'react-router-dom';
-import { opps } from '../data';
 import { searchGlobal, type SearchResults } from '../services/search';
 
 // Standard indexed search keywords & suggestions
@@ -65,24 +64,23 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const [remoteResults, setRemoteResults] = useState<SearchResults>({ people: [], opportunities: [], posts: [] });
+  const [response, setResponse] = useState<{ query: string; results: SearchResults }>();
+  const remoteResults = response?.query === value.trim() ? response.results : emptyResults;
 
   // Debounced server-side query across People, Opportunities & Posts
   useEffect(() => {
     const q = value.trim();
-    if (q.length < 2) {
-      setRemoteResults({ people: [], opportunities: [], posts: [] });
-      return;
-    }
+    if (q.length < 2 || !isOpen) return;
+    const controller = new AbortController();
 
     const timer = setTimeout(() => {
-      searchGlobal(q, 3)
-        .then((res) => setRemoteResults(res))
+      searchGlobal(q, 3, controller.signal)
+        .then(results => { if (!controller.signal.aborted) setResponse({ query: q, results }); })
         .catch(() => {});
     }, 250);
 
-    return () => clearTimeout(timer);
-  }, [value]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [value, isOpen]);
 
   // Compute predictions and autocomplete results
   const predictions = useMemo<SearchPrediction[]>(() => {
@@ -116,28 +114,9 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
       });
     });
 
-    // 2. Direct opportunity matching (local + remote)
-    const matchedOpps = (opps || [])
-      .filter((opp: any) => {
-        const titleMatch = opp.title?.toLowerCase().includes(query);
-        const orgMatch = opp.org?.toLowerCase().includes(query);
-        const skillMatch = opp.skills?.some((s: string) => s.toLowerCase().includes(query));
-        return titleMatch || orgMatch || skillMatch;
-      })
-      .slice(0, 3);
-
-    matchedOpps.forEach((opp: any) => {
-      results.push({
-        type: 'opportunity',
-        title: opp.title,
-        subtitle: `${opp.org || 'Organizer'} · ${opp.deadline || 'Upcoming'}`,
-        link: `/opportunities/${opp.id}`
-      });
-    });
-
-    // 3. Remote Opportunity Results
+    // Only show current published opportunities, not the bundled sample data.
     remoteResults.opportunities.forEach((o) => {
-      if (!results.some((r) => r.title.toLowerCase() === o.title.toLowerCase())) {
+      if (!results.some(r => r.link === `/opportunities/${o.id}`)) {
         results.push({
           type: 'opportunity',
           title: o.title,
@@ -147,7 +126,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
       }
     });
 
-    // 4. Remote People / Authors
+    // Remote People / Authors
     remoteResults.people.forEach((p) => {
       results.push({
         type: 'person',
@@ -157,7 +136,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
       });
     });
 
-    // 5. Remote Community Posts
+    // Remote Community Posts
     remoteResults.posts.forEach((post) => {
       results.push({
         type: 'post',
@@ -215,11 +194,12 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
         ref={inputRef}
         value={value}
         onChange={(e) => {
+          setResponse(undefined);
           onChange(e.target.value);
           setIsOpen(true);
           setHighlightedIndex(-1);
         }}
-        onFocus={() => setIsOpen(true)}
+        onFocus={() => { setResponse(undefined); setIsOpen(true); }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         className={
@@ -325,3 +305,5 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   );
 };
 
+
+const emptyResults: SearchResults = { people: [], opportunities: [], posts: [] };
