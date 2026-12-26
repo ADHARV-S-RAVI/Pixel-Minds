@@ -4,7 +4,7 @@ import type { ReactNode, FC } from 'react';
 import { Copy, Check, X, MessageCircle, Send, MoreHorizontal, Share2 } from '@/components/Icons';
 import { PixelMark } from './components/PixelMark';
 import { useAuth } from './contexts/AuthContext';
-import { recordOpportunityApplication } from './services/applications';
+import { recordOpportunityApplication, type UserApplication } from './services/applications';
 import { recordOpportunityShare } from './services/opportunities';
 import { toggleBookmarkRecord, getUserBookmarks } from './services/community';
 import { supabase } from './lib/supabase';
@@ -31,10 +31,8 @@ const mkCode = () => 'PIXEL-' + Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQ
 export interface AppContextType {
   code: string;
   saved: string[];
-  applied: (number | string)[];
   extra: any[];
   toggle: (k: string) => void;
-  apply: (id: number | string) => void;
   trackApplication: (opp: {
     id: string | number;
     title: string;
@@ -43,7 +41,7 @@ export interface AppContextType {
     mode?: string;
     deadline?: string;
     officialUrl?: string;
-  }) => Promise<void>;
+  }) => Promise<UserApplication | undefined>;
   addPost: (p: any) => void;
   link: (path: string) => string;
   copy: (t: string) => Promise<void>;
@@ -120,7 +118,7 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
     };
   }, [user?.uid]);
 
-  const [applied, setApplied] = useState<(number | string)[]>(() => ld('pm_applied', []));
+
   const [extra, setExtra] = useState<any[]>([]);
   const [toast, setToast] = useState('');
   const [sh, setSh] = useState<{ title: string; path: string } | null>(null);
@@ -182,17 +180,6 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
     }
   };
 
-  const apply = (id: number | string) => {
-    setApplied((a) => {
-      const idStr = String(id);
-      if (a.includes(idStr)) return a;
-      const n = [...a, idStr];
-      sv('pm_applied', n);
-      say('Registration opened! Complete registration, then confirm in My Applications after 3 mins.');
-      return n;
-    });
-  };
-
   const trackApplication = async (opp: {
     id: string | number;
     title: string;
@@ -202,36 +189,15 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
     deadline?: string;
     officialUrl?: string;
   }) => {
-    const oppIdStr = String(opp.id);
-    setApplied((a) => {
-      if (a.includes(oppIdStr)) return a;
-      const n = [...a, oppIdStr];
-      sv('pm_applied', n);
-      return n;
-    });
-
-    if (user?.uid) {
-      try {
-        await recordOpportunityApplication(
-          user.uid,
-          {
-            id: oppIdStr,
-            title: opp.title,
-            organizer: opp.organizer,
-            category: opp.category,
-            mode: opp.mode,
-            deadline: opp.deadline,
-            officialUrl: opp.officialUrl
-          },
-          user.email || undefined,
-          userProfile?.displayName || undefined
-        );
-      } catch (err) {
-        console.warn('Could not record application:', err);
-      }
+    if (!user?.uid) return;
+    try {
+      const app = await recordOpportunityApplication(user.uid, { ...opp, id: String(opp.id) });
+      say(app.status === 'confirmed' ? 'Already confirmed.' : 'Tracking registration in My Applications.');
+      window.dispatchEvent(new Event('pm:applications-changed'));
+      return app;
+    } catch {
+      say('Tracking failed. Return to this opportunity and tap Apply again to retry.');
     }
-
-    say('Registration opened! Complete registration, then confirm in My Applications after 3 mins.');
   };
 
   const addPost = (p: any) => {
@@ -297,10 +263,8 @@ export const AppProvider: FC<{ children: ReactNode }> = ({ children }) => {
       value={{
         code,
         saved,
-        applied,
         extra,
         toggle,
-        apply,
         trackApplication,
         addPost,
         link,

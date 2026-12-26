@@ -1,3 +1,4 @@
+import type { Database } from '../types/database';
 import { supabase } from '../lib/supabase';
 import { sendRegistrationConfirmationEmail } from './emailService';
 
@@ -20,7 +21,7 @@ export interface UserApplication {
 
 const STORAGE_KEY_PREFIX = 'pm_user_applications_';
 
-const userAppsTable = () => (supabase.from('user_applications' as any) as any);
+const userAppsTable = () => supabase.from('user_applications');
 
 const parseEpochMs = (val: any, fallback?: any): number => {
   if (typeof val === 'number' && !isNaN(val)) return val;
@@ -42,7 +43,8 @@ const parseEpochMs = (val: any, fallback?: any): number => {
 const getLocalStorageApplications = (userId: string): UserApplication[] => {
   try {
     const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${userId}`);
-    return raw ? JSON.parse(raw) : [];
+    const rows = raw ? JSON.parse(raw) : [];
+    return Array.isArray(rows) ? rows.filter(row => row?.userId === userId) : [];
   } catch {
     return [];
   }
@@ -56,356 +58,82 @@ const saveLocalStorageApplications = (userId: string, apps: UserApplication[]) =
   }
 };
 
-/**
- * Fetch all applications for the current user.
- */
-export const getUserApplications = async (userId: string): Promise<UserApplication[]> => {
-  if (!userId) return [];
-
-  const localApps = getLocalStorageApplications(userId);
-
-  // Try fetching from Supabase if table exists
-  try {
-    const { data, error } = await userAppsTable()
-      .select('*')
-      .eq('user_id', userId)
-      .order('applied_at', { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      const remoteApps: UserApplication[] = data.map((row: any) => ({
-        id: String(row.id),
-        userId: row.user_id,
-        opportunityId: row.opportunity_id,
-        opportunityTitle: row.opportunity_title,
-        organizer: row.opportunity_organizer || row.organizer || '',
-        category: row.opportunity_category || row.category || 'Opportunities',
-        mode: row.mode || 'Online',
-        deadline: row.deadline || '',
-        officialUrl: row.official_url || '',
-        appliedAt: parseEpochMs(row.applied_at, row.created_at),
-        status: row.status || 'pending_confirmation',
-        confirmedAt: row.confirmed_at ? parseEpochMs(row.confirmed_at) : undefined,
-        rewardClaimed: Boolean(row.reward_claimed),
-        pixelsRewarded: row.pixels_rewarded ?? 0
-      }));
-
-      // Merge remote with local (keeping most up to date status)
-      const mergedMap = new Map<string, UserApplication>();
-      localApps.forEach(a => mergedMap.set(a.opportunityId, a));
-      remoteApps.forEach(a => {
-        const existing = mergedMap.get(a.opportunityId);
-        if (!existing || a.status === 'confirmed') {
-          mergedMap.set(a.opportunityId, a);
-        }
-      });
-
-      const merged = Array.from(mergedMap.values()).sort((a, b) => b.appliedAt - a.appliedAt);
-      saveLocalStorageApplications(userId, merged);
-      return merged;
-    }
-  } catch (err) {
-    console.warn('Supabase user_applications query note:', err);
-  }
-
-  return localApps.sort((a, b) => b.appliedAt - a.appliedAt);
-};
-
-/**
- * Record that a user clicked the apply link for an opportunity.
- * Initiates the 3-minute verification cooldown period before confirmation.
- */
-export const recordOpportunityApplication = async (
-  userId: string,
-  opp: {
-    id: string;
-    title: string;
-    organizer?: string;
-    category?: string;
-    mode?: string;
-    deadline?: string;
-    officialUrl?: string;
-  },
-  _userEmail?: string,
-  _userName?: string
-): Promise<UserApplication> => {
-  // Use active Supabase session user ID if available
-  const { data: sessionData } = await supabase.auth.getSession();
-  const effectiveUserId = sessionData?.session?.user?.id || userId;
-
-  const localApps = getLocalStorageApplications(effectiveUserId);
-  const existing = localApps.find(a => String(a.opportunityId) === String(opp.id));
-
-  if (existing) {
-    return existing;
-  }
-
-  // Check if application was already recorded in Supabase (e.g. from another device/browser)
-  try {
-    const { data: remoteExisting } = await userAppsTable()
-      .select('*')
-      .eq('user_id', effectiveUserId)
-      .eq('opportunity_id', String(opp.id))
-      .maybeSingle();
-
-    if (remoteExisting) {
-      const existingApp: UserApplication = {
-        id: String(remoteExisting.id),
-        userId: remoteExisting.user_id,
-        opportunityId: remoteExisting.opportunity_id,
-        opportunityTitle: remoteExisting.opportunity_title,
-        organizer: remoteExisting.opportunity_organizer || remoteExisting.organizer || '',
-        category: remoteExisting.opportunity_category || remoteExisting.category || 'Opportunities',
-        mode: remoteExisting.mode || 'Online',
-        deadline: remoteExisting.deadline || '',
-        officialUrl: remoteExisting.official_url || '',
-        appliedAt: parseEpochMs(remoteExisting.applied_at, remoteExisting.created_at),
-        status: remoteExisting.status || 'pending_confirmation',
-        confirmedAt: remoteExisting.confirmed_at ? parseEpochMs(remoteExisting.confirmed_at) : undefined,
-        rewardClaimed: Boolean(remoteExisting.reward_claimed),
-        pixelsRewarded: remoteExisting.pixels_rewarded ?? 0
-      };
-      saveLocalStorageApplications(effectiveUserId, [existingApp, ...localApps.filter(a => a.opportunityId !== String(opp.id))]);
-      return existingApp;
-    }
-  } catch (err) {
-    console.warn('[applications] Remote existing check note:', err);
-  }
-
-  // 1. Authoritative insert to Supabase first
-  const { data: insertedData, error: insertError } = await userAppsTable().insert({
-    user_id: effectiveUserId,
-    opportunity_id: String(opp.id),
-    opportunity_title: opp.title,
-    opportunity_organizer: opp.organizer || 'Official Host',
-    opportunity_category: opp.category || 'Opportunities',
-    mode: opp.mode || 'Online',
-    deadline: opp.deadline || 'Closing Soon',
-    official_url: opp.officialUrl || '',
-    applied_at: Date.now(),
-    status: 'pending_confirmation',
-    reward_claimed: false,
-    pixels_rewarded: 0
-  }).select('*').maybeSingle();
-
-  if (insertError) {
-    // If unique constraint violation, application was already recorded
-    if ((insertError as any).code === '23505' || insertError.message?.includes('duplicate') || insertError.message?.includes('uq_user_applications')) {
-      const { data: existingAppRow } = await userAppsTable()
-        .select('*')
-        .eq('user_id', effectiveUserId)
-        .eq('opportunity_id', String(opp.id))
-        .maybeSingle();
-
-      if (existingAppRow) {
-        const existingApp: UserApplication = {
-          id: String(existingAppRow.id),
-          userId: existingAppRow.user_id,
-          opportunityId: existingAppRow.opportunity_id,
-          opportunityTitle: existingAppRow.opportunity_title,
-          organizer: existingAppRow.opportunity_organizer || existingAppRow.organizer || '',
-          category: existingAppRow.opportunity_category || existingAppRow.category || 'Opportunities',
-          mode: existingAppRow.mode || 'Online',
-          deadline: existingAppRow.deadline || '',
-          officialUrl: existingAppRow.official_url || '',
-          appliedAt: parseEpochMs(existingAppRow.applied_at, existingAppRow.created_at),
-          status: existingAppRow.status || 'pending_confirmation',
-          confirmedAt: existingAppRow.confirmed_at ? parseEpochMs(existingAppRow.confirmed_at) : undefined,
-          rewardClaimed: Boolean(existingAppRow.reward_claimed),
-          pixelsRewarded: existingAppRow.pixels_rewarded ?? 0
-        };
-        saveLocalStorageApplications(effectiveUserId, [existingApp, ...localApps.filter(a => a.opportunityId !== String(opp.id))]);
-        return existingApp;
-      }
-    }
-    console.error('Failed to record application in Supabase:', insertError);
-    throw new Error(insertError.message || 'Failed to record application in database.');
-  }
-
-  const newApp: UserApplication = {
-    id: String(insertedData.id),
-    userId: insertedData.user_id,
-    opportunityId: insertedData.opportunity_id,
-    opportunityTitle: insertedData.opportunity_title,
-    organizer: insertedData.opportunity_organizer || insertedData.organizer || 'Official Host',
-    category: insertedData.opportunity_category || insertedData.category || 'Opportunities',
-    mode: insertedData.mode || 'Online',
-    deadline: insertedData.deadline || 'Closing Soon',
-    officialUrl: insertedData.official_url || '',
-    appliedAt: parseEpochMs(insertedData.applied_at, insertedData.created_at),
-    status: insertedData.status || 'pending_confirmation',
-    rewardClaimed: false,
-    pixelsRewarded: 0
+function fromRow(row: Database['public']['Tables']['user_applications']['Row']): UserApplication {
+  return {
+    id: String(row.id), userId: row.user_id, opportunityId: String(row.opportunity_id),
+    opportunityTitle: row.opportunity_title, organizer: row.opportunity_organizer || '',
+    category: row.opportunity_category || 'Opportunity', mode: row.mode || '',
+    deadline: row.deadline || '', officialUrl: row.official_url || '',
+    appliedAt: parseEpochMs(row.applied_at, row.created_at), status: row.status,
+    confirmedAt: row.confirmed_at ? parseEpochMs(row.confirmed_at) : undefined,
+    rewardClaimed: Boolean(row.reward_claimed), pixelsRewarded: row.pixels_rewarded ?? 0
   };
+}
 
-  saveLocalStorageApplications(effectiveUserId, [newApp, ...localApps.filter(a => a.opportunityId !== String(opp.id))]);
-  return newApp;
-};
+function cache(app: UserApplication) {
+  const rest = getLocalStorageApplications(app.userId).filter(a => a.opportunityId !== app.opportunityId);
+  saveLocalStorageApplications(app.userId, [app, ...rest]);
+  return app;
+}
 
-/**
- * Confirm user registration after the 3-minute cooldown.
- * Self-confirmation records attendance intent only.
- */
-export const confirmOpportunityRegistration = async (
-  userId: string,
-  applicationId: string,
-  userEmail?: string,
-  userName?: string
-): Promise<{ success: boolean; pixelsRewarded: number; message: string }> => {
-  // Use active Supabase session user ID if available
+export async function getUserApplications(userId: string): Promise<UserApplication[]> {
+  const { data, error } = await userAppsTable().select('*').eq('user_id', userId)
+    .order('applied_at', { ascending: false });
+  if (error) return getLocalStorageApplications(userId);
+  const apps = data.map(fromRow);
+  saveLocalStorageApplications(userId, apps);
+  return apps;
+}
+
+export async function getApplication(userId: string, opportunityId: string): Promise<UserApplication | undefined> {
+  const { data, error } = await userAppsTable().select('*')
+    .eq('user_id', userId).eq('opportunity_id', opportunityId).maybeSingle();
+  if (error) throw error;
+  return data ? fromRow(data) : undefined;
+}
+
+type ApplyDetails = { id: string; title: string; organizer?: string; category?: string;
+  mode?: string; deadline?: string; officialUrl?: string };
+
+export async function recordOpportunityApplication(userId: string, opp: ApplyDetails) {
+  // Never overwrite the server start time on repeated clicks or concurrent inserts.
+  const base = { user_id: userId, opportunity_id: opp.id, opportunity_title: opp.title,
+    applied_at: Date.now(), status: 'pending_confirmation' as const };
+  let result = await userAppsTable().insert({
+    ...base, opportunity_organizer: opp.organizer, opportunity_category: opp.category,
+    official_url: opp.officialUrl, mode: opp.mode, deadline: opp.deadline
+  }).select().single();
+  // Earlier installations only have the core columns.
+  if (result.error && ['PGRST204', '42703'].includes(result.error.code)) {
+    result = await userAppsTable().insert(base).select().single();
+  }
+  if (result.error?.code === '23505') {
+    const existing = await getApplication(userId, opp.id);
+    if (existing) return cache(existing);
+  }
+  if (result.error || !result.data) throw result.error || new Error('Application not recorded');
+  return cache(fromRow(result.data));
+}
+
+export async function confirmOpportunityRegistration(
+  app: UserApplication, userEmail?: string, userName?: string
+): Promise<{ success: boolean; message: string; remainingSeconds?: number }> {
   const { data: sessionData } = await supabase.auth.getSession();
-  const currentAuthUser = sessionData?.session?.user;
-  const targetUserId = currentAuthUser?.id || userId;
-
-  if (!targetUserId) {
-    return { success: false, pixelsRewarded: 0, message: 'You must be logged in to confirm registration.' };
+  const currentAuthUser = sessionData.session?.user;
+  if (currentAuthUser?.id !== app.userId) throw new Error('Please sign in again to confirm.');
+  const { data: confirmData, error } = await supabase.rpc('confirm_opportunity_registration', {
+    p_opportunity_id: app.opportunityId
+  });
+  if (error) throw error;
+  if (confirmData?.success !== true) {
+    return { success: false, message: confirmData?.error || 'Could not confirm. Please try again.',
+      remainingSeconds: confirmData?.remaining_seconds };
   }
+  cache({ ...app, status: 'confirmed', confirmedAt: parseEpochMs(confirmData.confirmed_at) });
 
-  const localApps = getLocalStorageApplications(targetUserId);
-  let appIndex = localApps.findIndex(a => a.id === applicationId || a.opportunityId === applicationId);
-  let app = appIndex !== -1 ? localApps[appIndex] : null;
-
-  // If not found in local storage, query Supabase directly
-  if (!app) {
-    try {
-      const { data: remoteApp } = await userAppsTable()
-        .select('*')
-        .eq('user_id', targetUserId)
-        .or(`id.eq.${applicationId},opportunity_id.eq.${applicationId}`)
-        .maybeSingle();
-
-      if (remoteApp) {
-        app = {
-          id: String(remoteApp.id),
-          userId: remoteApp.user_id,
-          opportunityId: remoteApp.opportunity_id,
-          opportunityTitle: remoteApp.opportunity_title,
-          organizer: remoteApp.opportunity_organizer || remoteApp.organizer || '',
-          category: remoteApp.opportunity_category || remoteApp.category || 'Opportunities',
-          mode: remoteApp.mode || 'Online',
-          deadline: remoteApp.deadline || '',
-          officialUrl: remoteApp.official_url || '',
-          appliedAt: parseEpochMs(remoteApp.applied_at, remoteApp.created_at),
-          status: remoteApp.status || 'pending_confirmation',
-          confirmedAt: remoteApp.confirmed_at ? parseEpochMs(remoteApp.confirmed_at) : undefined,
-          rewardClaimed: Boolean(remoteApp.reward_claimed),
-          pixelsRewarded: remoteApp.pixels_rewarded ?? 0
-        };
-      }
-    } catch {
-      // Ignore recovery error, handled below
-    }
-  }
-
-  if (!app) {
-    return { success: false, pixelsRewarded: 0, message: 'Application record not found' };
-  }
-
-  // Already confirmed in local record
-  if (app.status === 'confirmed') {
-    return { success: true, pixelsRewarded: 0, message: 'Already confirmed' };
-  }
-
-  // Cooldown check (3 minutes)
-  const timeElapsed = Date.now() - app.appliedAt;
-  const THREE_MINUTES_MS = 3 * 60 * 1000;
-
-  if (timeElapsed < THREE_MINUTES_MS) {
-    const remainingSecs = Math.ceil((THREE_MINUTES_MS - timeElapsed) / 1000);
-    const mins = Math.floor(remainingSecs / 60);
-    const secs = remainingSecs % 60;
-    return {
-      success: false,
-      pixelsRewarded: 0,
-      message: `Registration is verifying. Please wait ${mins}m ${secs}s before confirming.`
-    };
-  }
-
-  // Check remote database to ensure reward has not already been claimed from another session
-  try {
-    const { data: dbCheck } = await userAppsTable()
-      .select('status, reward_claimed, applied_at')
-      .eq('user_id', targetUserId)
-      .eq('opportunity_id', app.opportunityId)
-      .maybeSingle();
-
-    if (dbCheck) {
-      if (dbCheck.applied_at) {
-        app.appliedAt = parseEpochMs(dbCheck.applied_at);
-      }
-      if (dbCheck.status === 'confirmed' || dbCheck.reward_claimed) {
-        app.status = 'confirmed';
-        app.rewardClaimed = Boolean(dbCheck.reward_claimed);
-        if (appIndex !== -1) {
-          localApps[appIndex] = app;
-          saveLocalStorageApplications(targetUserId, localApps);
-        }
-        return { success: true, pixelsRewarded: 0, message: 'Already confirmed' };
-      }
-    }
-  } catch (checkErr) {
-    console.warn('[applications] DB pre-check note:', checkErr);
-  }
-
-  // Prepare updated state
-  const now = Date.now();
-  const confirmedApp: UserApplication = {
-    ...app,
-    status: 'confirmed',
-    confirmedAt: now,
-    rewardClaimed: false,
-    pixelsRewarded: 0
-  };
-
-  // 1. CONFIRM VIA SECURE RPC FIRST
-  // The RPC verifies auth.uid(), application ownership, status = 'pending_confirmation',
-  // and enforces that at least 180,000 ms have elapsed since original applied_at on the server.
-  let confirmedTimestamp = now;
-  try {
-    const { data: confirmData, error: confirmErr } = await (supabase.rpc as any)('confirm_opportunity_registration', {
-      p_opportunity_id: String(app.opportunityId)
-    });
-
-    if (confirmErr) {
-      console.error('[applications] confirm_opportunity_registration RPC error:', confirmErr);
-      return {
-        success: false,
-        pixelsRewarded: 0,
-        message: confirmErr.message || 'Failed to confirm registration in database.'
-      };
-    }
-
-    if (confirmData && confirmData.success === false) {
-      return {
-        success: false,
-        pixelsRewarded: 0,
-        message: confirmData.error || 'Failed to confirm registration.'
-      };
-    }
-
-    if (confirmData?.confirmed_at) {
-      confirmedTimestamp = Number(confirmData.confirmed_at);
-    }
-  } catch (err: any) {
-    console.error('[applications] Exception in confirm_opportunity_registration RPC:', err);
-    return {
-      success: false,
-      pixelsRewarded: 0,
-      message: err?.message || 'Database confirmation error.'
-    };
-  }
-
-  const finalizedApp = { ...confirmedApp, confirmedAt: confirmedTimestamp };
-
-  if (appIndex !== -1) {
-    localApps[appIndex] = finalizedApp;
-    saveLocalStorageApplications(targetUserId, localApps);
-  } else {
-    saveLocalStorageApplications(targetUserId, [finalizedApp, ...localApps]);
-  }
-
-  // 4. Trigger registration confirmation email
+  // Send an email only for the first successful confirmation.
   const recipient = userEmail || currentAuthUser?.email;
-  if (recipient && recipient.includes('@')) {
+  if (!confirmData.already_confirmed && recipient && recipient.includes('@')) {
     sendRegistrationConfirmationEmail({
       recipientEmail: recipient,
       recipientName: userName || currentAuthUser?.user_metadata?.full_name || currentAuthUser?.user_metadata?.name,
@@ -429,8 +157,7 @@ export const confirmOpportunityRegistration = async (
 
   return {
     success: true,
-    pixelsRewarded: 0,
     message: 'Registration confirmed.'
   };
-};
+}
 

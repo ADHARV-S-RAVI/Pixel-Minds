@@ -35,7 +35,7 @@ const FAQ_DATA: FAQItem[] = [
     category: 'Submissions',
     question: 'How do I share or submit a new tech opportunity?',
     answer:
-      'Click the "+ Share Opportunity" button in the navigation bar or top header. Fill in the event title, category, official registration link, deadline (if applicable), and eligibility. Once verified by our moderators, your listing will be published and 50 Pixels will be credited to your account.'
+      'Click the "+ Share Opportunity" button in the navigation bar or top header. Fill in the event title, category, official registration link, deadline (if applicable), and eligibility. Once verified by our moderators, your listing will be published and you will receive the current approval reward.'
   },
   {
     id: 'is-pixel-minds-free',

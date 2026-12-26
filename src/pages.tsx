@@ -1,4 +1,7 @@
-import { ReferralAmount } from './contexts/Rewards';
+import { ApprovalAmount, ReferralAmount } from './contexts/Rewards';
+import { useRecommendationPool } from './components/useRecommendationPool';
+import { rankRecommendations } from './utils/recommendations';
+import { CardSkeleton } from './components/Loading';
 import { RecipientPicker } from './components/RecipientPicker';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
@@ -16,7 +19,6 @@ import {
   MapPin,
   Trophy,
   Bookmark,
-  Check,
   Copy,
   ExternalLink,
   UserPlus,
@@ -87,7 +89,7 @@ import type {
 } from './types';
 import { useAuth } from './contexts/AuthContext';
 import {
-  getPublishedOpportunities,
+  getPublishedOpportunities, getCategoryCounts,
   getOpportunityById,
   getPendingSubmissions,
   getAllOpportunities,
@@ -133,7 +135,8 @@ import {
   deleteAdminNotification
 } from './services/admin';
 import { uploadAnnouncementImage } from './services/announcements';
-import { getUserApplications, type UserApplication } from './services/applications';
+import { RegistrationTimer } from './components/RegistrationTimer';
+import { getApplication, getUserApplications, type UserApplication } from './services/applications';
 import { getAllReports, resolveReport, dismissReport, deleteReportedItem, type ReportItem } from './services/reports';
 
 const W: FC<{ children: any; className?: string; id?: string }> = ({ children, className = '', id }) => (
@@ -186,8 +189,43 @@ const Mini: FC<{ title?: string }> = ({ title = 'Top Contributors' }) => {
 // ==========================================
 // LANDING / HOME PAGE
 // ==========================================
+function toCard(o: Opportunity): Opp {
+  const dInfo = getOpportunityDeadlineInfo(o.deadline);
+  return {
+    id: o.id,
+    title: o.title,
+    org: o.organizer,
+    cat: o.category,
+    mode: o.mode ? o.mode.charAt(0).toUpperCase() + o.mode.slice(1) : 'Online',
+    deadline: dInfo.formattedDeadline,
+    days: dInfo.daysRemaining,
+    rawDeadline: o.deadline,
+    startDate: o.hasScheduledDates ? new Date(o.startDate).toISOString() : undefined,
+    endDate: o.hasScheduledDates ? new Date(o.endDate).toISOString() : undefined,
+    hasScheduledDates: o.hasScheduledDates,
+    isExpired: dInfo.isExpired,
+    prize: o.prize || '',
+    skills: o.skills || ['Tech'],
+    description: o.description,
+    officialUrl: o.officialUrl,
+    imageUrl: o.imageUrl,
+    views: o.views,
+    applyClicks: o.applyClicks,
+    featured: o.featured,
+    stipend: o.stipend,
+    eligibility: o.eligibility,
+    teamSize: o.teamSize,
+    additionalInfo: o.additionalInfo,
+    location: o.location,
+    source: o.source
+  };
+}
+
 export function Landing() {
-  const [firestoreOpps, setFirestoreOpps] = useState<Opp[]>([]);
+  const [allOpps, setAllOpps] = useState<Opp[]>([]);
+  const [counts, setCounts] = useState<Map<string, number>>();
+  const [cardsLoading, setCardsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
   const [recentActivities, setRecentActivities] = useState<RecentActivityItem[]>([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
@@ -210,64 +248,25 @@ export function Landing() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     getPublishedOpportunities(undefined, 50)
-      .then((res) => {
-        if (res.opportunities && res.opportunities.length > 0) {
-          const mapped: Opp[] = res.opportunities.map((o) => {
-            const dInfo = getOpportunityDeadlineInfo(o.deadline);
-            return {
-              id: o.id,
-              title: o.title,
-              org: o.organizer,
-              cat: o.category,
-              mode: o.mode ? o.mode.charAt(0).toUpperCase() + o.mode.slice(1) : 'Online',
-              deadline: dInfo.formattedDeadline,
-              days: dInfo.daysRemaining,
-              rawDeadline: o.deadline,
-              isExpired: dInfo.isExpired,
-              prize: o.prize || '',
-              skills: o.skills || ['Tech'],
-              description: o.description,
-              officialUrl: o.officialUrl,
-              imageUrl: o.imageUrl,
-              views: o.views,
-              applyClicks: o.applyClicks,
-              featured: o.featured,
-              stipend: o.stipend,
-              eligibility: o.eligibility,
-              teamSize: o.teamSize,
-              additionalInfo: o.additionalInfo,
-              source: o.source
-            };
-          });
-          setFirestoreOpps(mapped);
-        }
+      .then(async page => {
+        if (!active) return;
+        setAllOpps(page.opportunities.map(toCard));
+        setCardsLoading(false);
+        const totals = await getCategoryCounts(page);
+        if (active) setCounts(totals);
       })
-      .catch(() => {});
+      .catch(() => { if (active) { setFailed(true); setCardsLoading(false); } });
 
     getCommunityPosts(false)
       .then((posts) => {
         setCommunityPosts(posts);
       })
       .catch(() => {});
+    return () => { active = false; };
   }, []);
 
-  const allOpps = useMemo(() => {
-    const combined = [...firestoreOpps];
-    const seenTitles = new Set(firestoreOpps.map(o => o.title.toLowerCase().trim()));
-    for (const opp of initialOpps) {
-      if (!seenTitles.has(opp.title.toLowerCase().trim())) {
-        combined.push(opp);
-      }
-    }
-    // Only display genuinely upcoming opportunities (exclude expired)
-    return combined.filter(
-      (o) =>
-        !o.isExpired &&
-        o.id !== '38bee408-e867-497e-a94d-ac423b317297' &&
-        !o.title.toLowerCase().includes('wow india')
-    );
-  }, [firestoreOpps]);
   // If an opportunity is marked featured by admin, prioritize it in featured/trending
   const featuredOpps = allOpps.filter(o => o.featured);
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -374,6 +373,7 @@ export function Landing() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {cardsLoading && [1,2,3].map(i => <CardSkeleton key={i} />)}
               {trending.slice(0, 3).map((o) => (
                 <OppCard key={o.id} o={o} variant="light" />
               ))}
@@ -405,7 +405,9 @@ export function Landing() {
               </div>
             </div>
 
-            <OppCard o={currentFeaturedOpp} variant="dark" />
+            {cardsLoading ? <CardSkeleton /> : currentFeaturedOpp
+              ? <OppCard o={currentFeaturedOpp} variant="dark" />
+              : <p className="text-sm">{failed ? 'Unable to load opportunities.' : 'No open opportunities right now.'}</p>}
           </div>
 
           {/* Recent Activity Section */}
@@ -491,18 +493,18 @@ export function Landing() {
         <section>
           <SectionTitle t="Explore Categories" subtitle="Browse opportunities tailored to your tech career pathway" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {cats.map((c) => {
+            {Array.from(new Set([...cats, ...(counts?.keys() ?? [])])).map((c) => {
               const metaInfo = getCategoryMeta(c);
               const I = metaInfo.Icon;
-              const count = allOpps.filter((o) => o.cat === c).length;
+              const count = counts?.get(c) ?? 0;
               return (
-                <Link key={c} to={'/opportunities?cat=' + encodeURIComponent(c)} className="group">
+                <Link key={c} to={'/opportunities?cat=' + encodeURIComponent(c)} className="group min-w-0 [overflow-wrap:anywhere]">
                   <div className="rounded-2xl pm-glass-card border border-white/90 p-4 shadow-2xs transition-all duration-200 group-hover:-translate-y-1 group-hover:border-blue-400/50 group-hover:shadow-md">
                     <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-400/30 text-blue-600 dark:text-sky-300 shadow-2xs group-hover:bg-[#112240] group-hover:text-white transition">
                       <I size={18} />
                     </div>
                     <p className="text-xs font-bold text-[#0e1b33] dark:text-white group-hover:text-blue-600 dark:group-hover:text-sky-400 transition">{c}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{count || 12}+ listed</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{counts ? count + ' listed' : failed ? 'Unavailable' : 'Loading…'}</p>
                   </div>
                 </Link>
               );
@@ -644,7 +646,7 @@ export function Landing() {
             Found an exciting tech opportunity?
           </h2>
           <p className="mx-auto mt-2.5 max-w-lg text-sm text-slate-600">
-            Submit hackathons, events, or internships. Once verified, you'll earn +50 Pixels and help hundreds of students apply.
+            Submit hackathons, events, or internships. Once verified, you'll earn +<ApprovalAmount /> Pixels and help hundreds of students apply.
           </p>
           <Link to="/submit">
             <button className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#112240] hover:bg-[#1a335e] px-8 py-3 text-sm font-bold text-white shadow-md shadow-slate-900/10 active:scale-[0.98] transition cursor-pointer">
@@ -734,53 +736,8 @@ export function Opportunities() {
     })
       .then((res) => {
         if (!isCurrent) return;
-        const mapRemote = (rows: typeof res.opportunities): Opp[] => rows.map((o) => {
-            const dInfo = getOpportunityDeadlineInfo(o.deadline);
-            return {
-              id: o.id,
-              title: o.title,
-              org: o.organizer,
-              cat: o.category,
-              mode: o.mode ? o.mode.charAt(0).toUpperCase() + o.mode.slice(1) : 'Online',
-              deadline: dInfo.formattedDeadline,
-              days: dInfo.daysRemaining,
-              rawDeadline: o.deadline,
-              isExpired: dInfo.isExpired,
-              prize: o.prize || '',
-              skills: o.skills || ['Tech'],
-              description: o.description,
-              officialUrl: o.officialUrl,
-              imageUrl: o.imageUrl,
-              views: o.views,
-              applyClicks: o.applyClicks,
-              featured: o.featured,
-              stipend: o.stipend,
-              eligibility: o.eligibility,
-              teamSize: o.teamSize,
-              additionalInfo: o.additionalInfo,
-              location: o.location,
-              source: o.source
-            };
-          });
-        let mapped = mapRemote(res.opportunities);
-        let matchedCount = res.totalCount;
-
-        if (res.totalCount === 0 && !debouncedQ.trim()) {
-          const localMatches = initialOpps.filter((o) => {
-            if (o.isExpired || o.days <= 0 || o.id === '38bee408-e867-497e-a94d-ac423b317297' || o.title.toLowerCase().includes('wow india')) return false;
-            if (isSavedFilter && !savedIds.includes(String(o.id))) return false;
-            if (c !== 'All' && o.cat !== c) return false;
-            const localMode = o.mode.toLowerCase() === 'onsite' ? 'offline' : o.mode.toLowerCase();
-            if (modeFilter && localMode !== modeFilter) return false;
-            if (closingWithinDays && o.days > closingWithinDays) return false;
-            return true;
-          }).sort((a, b) => s === 'deadline' ? a.days - b.days || String(a.id).localeCompare(String(b.id)) : String(b.id).localeCompare(String(a.id)));
-          matchedCount = localMatches.length;
-          mapped = localMatches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-        }
-
-        setFirestoreOpps(mapped);
-        setTotalCount(matchedCount);
+        setFirestoreOpps(res.opportunities.map(toCard));
+        setTotalCount(res.totalCount);
       })
       .catch(() => {})
       .finally(() => {
@@ -930,7 +887,7 @@ export function Opportunities() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-64 rounded-3xl bg-stone-200/50 animate-pulse border border-black/5" />
+            <CardSkeleton key={i} />
           ))}
         </div>
       ) : (
@@ -1053,61 +1010,48 @@ export function Opportunities() {
 export function OppDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
+  const viewerId = user?.uid;
+  const [application, setApplication] = useState<UserApplication>();
+  useEffect(() => {
+    if (!viewerId || !id) return;
+    let active = true;
+    getApplication(viewerId, id).then(app => { if (active && app) setApplication(app); }).catch(() => {});
+    return () => { active = false; };
+  }, [viewerId, id]);
+  const tracked = application && application.userId === user?.uid && application.opportunityId === id ? application : undefined;
   const defaultOpp = initialOpps.find((x) => String(x.id) === String(id));
   const [firestoreOpp, setFirestoreOpp] = useState<Opp | null>(null);
-  const [loading, setLoading] = useState(!defaultOpp);
+  const [loadedId, setLoadedId] = useState<string>();
+  const loading = !defaultOpp && loadedId !== id;
   const [showReportModal, setShowReportModal] = useState(false);
-  const { saved, toggle, link, copy, applied, trackApplication, code, say } = useApp();
+  const { saved, toggle, link, copy, trackApplication, code, say } = useApp();
+  const pool = useRecommendationPool(saved);
 
   useEffect(() => {
-    if (id) {
-      getOpportunityById(id)
-        .then((o) => {
-          if (o) {
-            const dInfo = getOpportunityDeadlineInfo(o.deadline);
-            setFirestoreOpp({
-              id: o.id,
-              title: o.title,
-              org: o.organizer,
-              cat: o.category,
-              mode: o.mode ? o.mode.charAt(0).toUpperCase() + o.mode.slice(1) : 'Online',
-              deadline: dInfo.formattedDeadline,
-              days: dInfo.daysRemaining,
-              rawDeadline: o.deadline,
-              startDate: o.hasScheduledDates ? new Date(o.startDate).toISOString() : undefined,
-              endDate: o.hasScheduledDates ? new Date(o.endDate).toISOString() : undefined,
-              hasScheduledDates: o.hasScheduledDates,
-              isExpired: dInfo.isExpired,
-              prize: o.prize || '',
-              skills: o.skills || ['Tech'],
-              description: o.description,
-              officialUrl: o.officialUrl,
-              imageUrl: o.imageUrl,
-              views: o.views,
-              applyClicks: o.applyClicks,
-              featured: o.featured,
-              stipend: o.stipend,
-              eligibility: o.eligibility,
-              teamSize: o.teamSize,
-              additionalInfo: o.additionalInfo,
-              location: o.location,
-              source: o.source
-            });
-            incrementOpportunityViews(id);
-          }
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
-      setLoading(false);
-    }
+    let active = true;
+    if (!id) return;
+    getOpportunityById(id).then(item => {
+      if (!active) return;
+      setFirestoreOpp(item ? toCard(item) : null);
+      if (item) incrementOpportunityViews(id);
+    }).finally(() => { if (active) setLoadedId(id); });
+    return () => { active = false; };
   }, [id]);
 
   const [selectedImgIdx, setSelectedImgIdx] = useState(0);
 
-  const o = firestoreOpp || defaultOpp;
+  const o = firestoreOpp && String(firestoreOpp.id) === id ? firestoreOpp : defaultOpp;
+  const related = useMemo(() => {
+    if (!o || !pool) return [];
+    const ids = new Set(saved);
+    return rankRecommendations(pool, {
+      current: { id: String(o.id), title: o.title, category: o.cat, skills: o.skills,
+        mode: o.mode.toLowerCase() as Opportunity['mode'] },
+      savedOpportunities: pool.filter(row => ids.has(row.id)),
+      profile: userProfile, limit: 3
+    }).map(toCard);
+  }, [o, pool, saved, userProfile]);
 
   useEffect(() => {
     if (o) {
@@ -1117,9 +1061,7 @@ export function OppDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-blue-600 dark:border-sky-400 border-t-transparent animate-spin" />
-      </div>
+      <div className="grid gap-5 py-6 sm:grid-cols-2"><CardSkeleton /><CardSkeleton /></div>
     );
   }
 
@@ -1130,7 +1072,7 @@ export function OppDetail() {
   const catMeta = getCategoryMeta(o.cat);
   const Ic = catMeta.Icon;
   const isSaved = saved.includes(String(o.id));
-  const isDone = applied.includes(o.id);
+
   const ref = link('/opportunities/' + o.id);
   const images = parseOpportunityImages(o.imageUrl);
 
@@ -1142,7 +1084,7 @@ export function OppDetail() {
       return;
     }
     if (id) incrementApplyClicks(id);
-    trackApplication({
+    void trackApplication({
       id: o.id,
       title: o.title,
       organizer: o.org,
@@ -1150,7 +1092,7 @@ export function OppDetail() {
       mode: o.mode,
       deadline: o.deadline,
       officialUrl: o.officialUrl
-    });
+    }).then(app => { if (app) setApplication(app); });
     const targetUrl = o.officialUrl || `https://www.google.com/search?q=${encodeURIComponent(o.title + ' ' + o.org + ' apply')}`;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
@@ -1202,7 +1144,7 @@ export function OppDetail() {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Main Details */}
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1212,12 +1154,12 @@ export function OppDetail() {
               [Trophy, 'Reward / Prize', o.prize || (o.stipend ? `Stipend: ${o.stipend}` : 'Not specified')],
               [Layers, 'Category', o.cat]
             ].map(([I, l, v]: any) => (
-              <Card key={l} className="p-4 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
+              <Card key={l} className="min-w-0 [overflow-wrap:anywhere] p-3 sm:p-4 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                 <div className="flex items-center justify-between">
                   <I size={17} className="text-sky-500" />
                 </div>
                 <p className="mt-3 text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">{l}</p>
-                <p className="text-xs font-extrabold text-[#16171D] mt-0.5 truncate">{v}</p>
+                <p className="text-xs font-extrabold text-[#16171D] mt-0.5 whitespace-normal leading-relaxed">{v}</p>
               </Card>
             ))}
           </div>
@@ -1321,18 +1263,16 @@ export function OppDetail() {
               </div>
             ) : (
               <Btn onClick={handleApply} className="w-full !py-3 !rounded-full">
-                {isDone ? (
-                  <>
-                    <Check size={16} />
-                    Registered
-                  </>
-                ) : (
-                  <>
-                    Apply on Official Site
-                    <ExternalLink size={15} />
-                  </>
-                )}
+                {tracked ? 'Reopen official site' : 'Apply on Official Site'}
+                <ExternalLink size={15} />
               </Btn>
+            )}
+            {tracked && (
+              <Link to="/applications" className="block text-center text-xs font-bold text-blue-700 dark:text-sky-300">
+                {tracked.status === 'confirmed' ? 'Registration confirmed' :
+                  <RegistrationTimer appliedAt={tracked.appliedAt}>Confirm registration →</RegistrationTimer>}
+                <span className="block mt-1">My Applications</span>
+              </Link>
             )}
 
             <ReferBtn title={o.title} path={'/opportunities/' + o.id} className="w-full !py-3 !rounded-full" />
@@ -1413,10 +1353,9 @@ export function OppDetail() {
       <section className="mt-12 pt-8 border-t border-black/8">
         <SectionTitle t="More Opportunities You Might Like" to="/opportunities" />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {initialOpps
-            .filter((x) => String(x.id) !== String(o.id))
-            .slice(0, 3)
-            .map((x) => (
+          {!pool && [1,2,3].map(i => <CardSkeleton key={i} />)}
+          {pool && !related.length && <p className="text-sm">No other open opportunities right now.</p>}
+          {related.map((x) => (
               <OppCard key={x.id} o={x} />
             ))}
         </div>

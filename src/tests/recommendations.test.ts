@@ -74,3 +74,14 @@ describe('explainable story recommendations', () => {
     assert.deepEqual(rankRecommendations(items, { now }).map((item) => item.id), ranked.map((item) => item.id));
   });
 });
+
+it('matches related items and excludes the current, closed, archived and ended rolling items', () => {
+  const current = opportunity('current');
+  const related = opportunity('related');
+  const rolling = opportunity('rolling', {deadline: 0, category: 'Events', skills: []});
+  const pool = [current, rolling, opportunity('closed', {deadline: now - 1}),
+    opportunity('ended', {deadline: 0, hasScheduledDates: true, endDate: now - 1}),
+    opportunity('archived', {status: 'archived'}), related];
+  assert.deepEqual(rankRecommendations(pool, {now, current}).map(o => o.id), ['related','rolling']);
+  assert.deepEqual(rankRecommendations(pool, {now, current, limit: 1}), [related]);
+});

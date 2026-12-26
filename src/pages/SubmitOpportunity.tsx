@@ -668,8 +668,8 @@ function SubmissionForm({ editId }: { editId?: string }) {
 
     try {
       const deadlineTs = form.deadline ? parseDateInputToTimestamp(form.deadline) : 0;
-      const startTs = form.startDate ? parseDateInputToTimestamp(form.startDate) : Date.now();
-      const endTs = form.endDate ? parseDateInputToTimestamp(form.endDate) : Math.max(deadlineTs, startTs + 86400000);
+      const startTs = form.startDate ? parseDateInputToTimestamp(form.startDate) : undefined;
+      const endTs = form.endDate ? parseDateInputToTimestamp(form.endDate) : undefined;
 
       // Construct final media string: primary banner (if custom) followed by gallery images
       const imagesList = [primaryBannerUrl, ...galleryUrls].filter(Boolean);
@@ -710,9 +710,7 @@ function SubmissionForm({ editId }: { editId?: string }) {
           organizer: cleanOrg,
           category: effectiveCategory,
           mode: form.mode,
-          deadline: form.deadline ? formatDateToDDMMYYYY(form.deadline) : 'Rolling',
-          submissionPixels: 20,
-          approvalPixels: 50
+          deadline: form.deadline ? formatDateToDDMMYYYY(form.deadline) : 'Rolling'
         }).catch(() => {});
       }
 

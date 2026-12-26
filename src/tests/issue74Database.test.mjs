@@ -109,3 +109,38 @@ test('admin totals include history beyond the 500-row preview', async () => {
   const after = await one("SELECT admin_pixel_totals()->>'issued' AS amount");
   assert.equal(Number(after.amount) - Number(before.amount), 501);
 });
+
+test('approval publishes once and credits the configured amount to the submitter atomically', async () => {
+  const approve = migration('20261219120000_submission_approval');
+  await db.exec(approve);
+  await db.exec(approve);
+  await db.exec(`INSERT INTO auth.users VALUES ('${friend}');
+    INSERT INTO profiles(id,email,referral_id) VALUES ('${friend}','other@example.test','PM-OTHER');
+    UPDATE reward_config SET approved_opportunity=73;`);
+  const { id } = await one(`INSERT INTO submissions(user_id,title,description,category,organizer,official_url)
+    VALUES ('${friend}','Test','Desc','Events','Host','https://example.test') RETURNING id`);
+  const call = `SELECT approve_submission('${id}', '{"title":"Test","description":"Desc",
+    "category":"Events","organizer":"Host","mode":"online","skills":[],"apply_url":"https://example.test"}') AS published`;
+  await login(friend);
+  await assert.rejects(one(call), /insufficient_privilege|permission denied/);
+  await login(owner);
+  await db.exec('UPDATE reward_config SET approved_opportunity=-1');
+  await assert.rejects(one(call), /Invalid approval reward/);
+  assert.equal((await one('SELECT count(*)::int AS n FROM opportunities')).n, 0);
+  await db.exec('UPDATE reward_config SET approved_opportunity=73');
+  const first = await one(call);
+  assert.deepEqual(await one(call), first);
+  assert.deepEqual(await one(`SELECT status, opportunity_id FROM submissions WHERE id='${id}'`),
+    {status:'approved', opportunity_id:first.published});
+  assert.equal((await one(`SELECT pixels FROM profiles WHERE id='${friend}'`)).pixels, 73);
+  assert.equal((await one("SELECT count(*)::int AS n FROM pixel_transactions WHERE action='opportunity_approved'")).n, 1);
+});
+
+test('registration returns remaining seconds until the server permits confirmation', async () => {
+  await login(owner);
+  await db.exec(`INSERT INTO user_applications(user_id,opportunity_id,opportunity_title,applied_at)
+    VALUES ('${owner}','waiting','Event',round(extract(epoch from now())*1000)::bigint)`);
+  const { result } = await one("SELECT confirm_opportunity_registration('waiting') AS result");
+  assert.equal(result.success, false);
+  assert.ok(result.remaining_seconds > 0 && result.remaining_seconds <= 180);
+});

@@ -1,3 +1,5 @@
+import { CardSkeleton } from '../components/Loading';
+import { RegistrationTimer } from '../components/RegistrationTimer';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
@@ -40,62 +42,53 @@ export function Applications() {
   const [confirmingAppId, setConfirmingAppId] = useState<string | null>(null);
   const [selectedSubForModal, setSelectedSubForModal] = useState<Opportunity | null>(null);
 
-  // Live timer tick so countdown runs smoothly
-  const [, setClockTick] = useState(0);
+  const [retryAt, setRetryAt] = useState<Record<string, number>>({});
+
+  const userId = user?.uid;
   useEffect(() => {
-    if (activeTab === 'applications') {
-      const interval = setInterval(() => setClockTick((c) => c + 1), 1000);
-      return () => clearInterval(interval);
-    }
-  }, [activeTab]);
-
-  const loadApplications = () => {
-    if (user?.uid) {
-      setLoadingApps(true);
-      getUserApplications(user.uid)
-        .then(setUserApplications)
-        .catch((err) => console.error('Failed to load user applications:', err))
-        .finally(() => setLoadingApps(false));
-    } else {
-      setLoadingApps(false);
-    }
-  };
-
-  const loadSubmissions = () => {
-    if (user?.uid) {
-      setLoadingSubs(true);
-      getUserSubmissions(user.uid)
-        .then(setRawSubmissions)
-        .catch((err) => console.error('Failed to load submissions:', err))
-        .finally(() => setLoadingSubs(false));
-    } else {
-      setLoadingSubs(false);
-    }
-  };
-
-  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    let revision = 0;
+    const loadApplications = () => {
+      const request = ++revision;
+      getUserApplications(userId)
+        .then(rows => { if (active && request === revision) setUserApplications(rows); })
+        .catch(err => console.error('Failed to load applications:', err))
+        .finally(() => { if (active && request === revision) setLoadingApps(false); });
+    };
     loadApplications();
-    loadSubmissions();
-  }, [user?.uid]);
+    getUserSubmissions(userId)
+      .then(rows => { if (active) setRawSubmissions(rows); })
+      .catch(err => console.error('Failed to load submissions:', err))
+      .finally(() => { if (active) setLoadingSubs(false); });
+    window.addEventListener('pm:applications-changed', loadApplications);
+    return () => {
+      active = false;
+      window.removeEventListener('pm:applications-changed', loadApplications);
+    };
+  }, [userId]);
 
   const handleTabChange = (tab: 'applications' | 'submissions') => {
     setActiveTab(tab);
     setSearchParams({ tab });
   };
 
-  const handleConfirmRegistration = async (appId: string) => {
-    if (!user?.uid) return;
+  const handleConfirmRegistration = async (app: UserApplication) => {
+    if (!user || confirmingAppId) return;
+    const appId = app.id;
     setConfirmingAppId(appId);
     try {
       const res = await confirmOpportunityRegistration(
-        user.uid,
-        appId,
+        app,
         user.email || undefined,
         userProfile?.displayName || user.displayName || undefined
       );
       say(res.message);
-      if (res.success) {
-        loadApplications();
+      if (res.remainingSeconds) {
+        const unlock = Date.now() + res.remainingSeconds * 1000;
+        setRetryAt(prev => ({ ...prev, [appId]: unlock }));
+      } else if (res.success) {
+        setUserApplications(rows => rows.map(row => row.id === appId ? { ...row, status: 'confirmed' } : row));
       }
     } catch (err: any) {
       say(err?.message || 'Failed to confirm registration');
@@ -155,7 +148,7 @@ export function Applications() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/opportunities"
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold pm-glass-control hover:bg-white/80 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition"
@@ -237,10 +230,7 @@ export function Applications() {
           </div>
 
           {loadingApps ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-3 border-blue-600 border-t-transparent mb-3" />
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Loading your applications...</p>
-            </div>
+            <CardSkeleton />
           ) : userApplications.length === 0 ? (
             <div className="text-center py-16 pm-glass-card rounded-[24px] p-8 space-y-3">
               <div className="w-14 h-14 bg-blue-500/10 text-blue-600 dark:text-sky-400 rounded-2xl flex items-center justify-center mx-auto mb-2 border border-blue-500/20">
@@ -262,10 +252,6 @@ export function Applications() {
           ) : (
             <div className="space-y-3">
               {userApplications.map((app) => {
-                const elapsedMs = Date.now() - app.appliedAt;
-                const THREE_MINS_MS = 3 * 60 * 1000;
-                const remainingSecs = Math.max(0, Math.ceil((THREE_MINS_MS - elapsedMs) / 1000));
-                const isReadyToConfirm = app.status === 'pending_confirmation' && remainingSecs === 0;
                 const isConfirmed = app.status === 'confirmed';
 
                 return (
@@ -280,7 +266,7 @@ export function Applications() {
                             {app.category}
                           </span>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                            {app.mode} · Deadline: {app.deadline}
+                            {[app.mode, app.deadline && 'Deadline: ' + app.deadline].filter(Boolean).join(' · ')}
                           </span>
                         </div>
                         <Link to={`/opportunities/${app.opportunityId}`} className="block">
@@ -298,25 +284,17 @@ export function Applications() {
                             <CheckCircle2 size={13} />
                             <span>Registered</span>
                           </span>
-                        ) : isReadyToConfirm ? (
-                          <button
-                            onClick={() => handleConfirmRegistration(app.id)}
-                            disabled={confirmingAppId === app.id}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition cursor-pointer"
-                          >
-                            <CheckCircle2 size={13} />
-                            <span>{confirmingAppId === app.id ? 'Confirming...' : 'Confirm Registration'}</span>
-                          </button>
                         ) : (
-                          <div className="space-y-1">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-semibold border border-amber-500/20">
-                              <Clock size={13} className="animate-spin" />
-                              <span>Verifying ({Math.floor(remainingSecs / 60)}m {remainingSecs % 60}s left)</span>
-                            </span>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 max-w-[200px] text-left sm:text-right">
-                              Confirmation unlocks once application period timer elapses.
-                            </p>
-                          </div>
+                          <RegistrationTimer key={retryAt[app.id]} appliedAt={app.appliedAt} retryAt={retryAt[app.id]}>
+                            <button
+                              onClick={() => handleConfirmRegistration(app)}
+                              disabled={!!confirmingAppId}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition cursor-pointer"
+                            >
+                              <CheckCircle2 size={13} />
+                              <span>{confirmingAppId === app.id ? 'Confirming...' : 'Confirm Registration'}</span>
+                            </button>
+                          </RegistrationTimer>
                         )}
 
                         {app.officialUrl && (
@@ -344,10 +322,7 @@ export function Applications() {
       {activeTab === 'submissions' && (
         <div className="space-y-4">
           {loadingSubs ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-3 border-blue-600 border-t-transparent mb-3" />
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Loading your submissions...</p>
-            </div>
+            <CardSkeleton />
           ) : rawSubmissions.length === 0 ? (
             <div className="text-center py-16 pm-glass-card rounded-[24px] p-8 space-y-3">
               <div className="w-14 h-14 bg-blue-500/10 text-blue-600 dark:text-sky-400 rounded-2xl flex items-center justify-center mx-auto mb-2 border border-blue-500/20">
@@ -357,7 +332,7 @@ export function Applications() {
                 You haven't submitted any opportunities yet
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mb-5 max-w-sm mx-auto leading-relaxed">
-                Know about a hackathon, internship, workshop, or tech event? Submit it for review to earn +50 Pixels!
+                Know about a hackathon, internship, workshop, or tech event? Submit it for review to earn Pixels on approval.
               </p>
               <Link
                 to="/submit"

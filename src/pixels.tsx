@@ -1,4 +1,4 @@
-import { ReferralAmount } from './contexts/Rewards';
+import { ApprovalAmount, ReferralAmount } from './contexts/Rewards';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -612,7 +612,7 @@ export function Leaderboard() {
                  +<ReferralAmount /> Invite Peer
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/70 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] font-bold text-[#0e1b33] dark:text-slate-200">
-                  +50 Share Opportunity
+                  +<ApprovalAmount /> Approved Opportunity
                 </span>
               </div>
             )}
@@ -821,7 +821,7 @@ export function Leaderboard() {
                 <Award size={16} />
               </span>
               <span className="text-xs font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200/60">
-                +50 Pixels
+                +<ApprovalAmount /> Pixels
               </span>
             </div>
             <h3 className="text-xs font-bold text-[#0e1b33]">Approved Opportunity</h3>

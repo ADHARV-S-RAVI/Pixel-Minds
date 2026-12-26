@@ -334,9 +334,9 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
             <span>{o.mode}</span>
           </span>
           {o.prize && (
-            <span className="flex items-center gap-1.5 font-bold text-amber-600 shrink-0">
+            <span className="flex items-center gap-1.5 font-bold text-amber-600 min-w-0">
               <Trophy size={13} className="text-amber-500" />
-              <span className="truncate max-w-[150px]">{o.prize}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{o.prize}</span>
             </span>
           )}
         </div>

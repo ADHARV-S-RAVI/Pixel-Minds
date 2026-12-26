@@ -3,7 +3,8 @@
 The PWA installs from the HTTPS site. Choose **Install Pixel Minds** in the footer or visit
 `/install`. Chrome and Edge offer a native prompt when eligible. On iOS or iPadOS 16.4+
 open the site in Safari, select **Share → Add to Home Screen**, then launch the installed app.
-The home page offers installation once per browser. On the installed app’s home page,
+The site offers installation once per page load until installation is detected. Dismissing
+the offer lasts through in-app navigation. On the installed app,
 signed-in users with undecided permission get a separate one-time invitation when the
 push server is configured. Tap **Enable notifications** to request OS permission.
 Use **Notifications** or **Settings → Device notifications** to opt in later on each device.
