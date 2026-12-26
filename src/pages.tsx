@@ -2204,10 +2204,10 @@ export function Profile() {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
+                        className="inline-flex min-w-0 max-w-full items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
                       >
                         <Globe size={12} />
-                        <span>{link.label}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{link.label}</span>
                         <ExternalLink size={11} />
                       </a>
                     ))}
@@ -2452,10 +2452,10 @@ export function Profile() {
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50/90 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 text-xs font-semibold border border-sky-200/70 dark:border-sky-800/60 transition"
                     >
                       <Globe size={12} />
-                      <span>{link.label}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{link.label}</span>
                       <ExternalLink size={11} />
                     </a>
                   ))}
@@ -4034,7 +4034,8 @@ export function Admin() {
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-slate-900">{o.title}</div>
                         <a href={o.officialUrl} target="_blank" rel="noreferrer" className="text-[11px] text-sky-600 hover:underline flex items-center gap-1 mt-0.5">
-                          {o.officialUrl} <ExternalLink size={10} />
+                          <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{o.officialUrl}</span>
+                          <ExternalLink size={10} className="shrink-0" />
                         </a>
                       </td>
                       <td className="px-4 py-3.5">{o.category}</td>

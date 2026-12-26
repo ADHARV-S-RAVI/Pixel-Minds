@@ -175,7 +175,7 @@ export function renderWithHashtags(text: string | null | undefined): React.React
         <a
           key={i}
           href={`/feed?tag=${encodeURIComponent(cleanTag)}`}
-          className="font-bold text-blue-600 dark:text-sky-400 select-text hover:underline cursor-pointer inline-flex items-center gap-0.5"
+          className="font-bold text-blue-600 dark:text-sky-400 select-text hover:underline cursor-pointer [overflow-wrap:anywhere]"
           title={`Find posts tagged ${part}`}
         >
           {part}
@@ -189,7 +189,7 @@ export function renderWithHashtags(text: string | null | undefined): React.React
         <a
           key={i}
           href={`/profile?u=${encodeURIComponent(mentionName)}`}
-          className="font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer inline-flex items-center gap-0.5 text-xs sm:text-sm"
+          className="font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer [overflow-wrap:anywhere] text-xs sm:text-sm"
           title={`View @${mentionName}'s profile`}
         >
           @{mentionName}

@@ -2017,7 +2017,7 @@ export const PostCard: FC<{ p: any; onPostDeleted?: (id: string) => void; onPost
     : `/profile?name=${encodeURIComponent(p.user)}`;
 
   return (
-    <div id={String(p.id)} className="rounded-3xl pm-glass-card bg-white/35 dark:bg-slate-900/40 backdrop-blur-2xl border border-white/50 dark:border-white/10 p-5 sm:p-6 shadow-[0_12px_36px_rgba(14,50,120,0.08)] text-[#0e1b33] dark:text-white transition hover:shadow-md">
+    <div id={String(p.id)} className="min-w-0 [overflow-wrap:anywhere] rounded-3xl pm-glass-card bg-white/35 dark:bg-slate-900/40 backdrop-blur-2xl border border-white/50 dark:border-white/10 p-5 sm:p-6 shadow-[0_12px_36px_rgba(14,50,120,0.08)] text-[#0e1b33] dark:text-white transition hover:shadow-md">
       {/* Author Header */}
       <div className="flex items-center justify-between gap-3">
         <Link to={authorProfileUrl} className="flex items-center gap-3 min-w-0 group cursor-pointer">
@@ -2354,10 +2354,10 @@ export const PostCard: FC<{ p: any; onPostDeleted?: (id: string) => void; onPost
               href={safeUrl(p.link)!}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2.5 inline-flex items-center gap-1.5 truncate text-xs font-semibold text-blue-600 dark:text-sky-400 hover:underline"
+              className="mt-2.5 inline-flex max-w-full items-start gap-1.5 text-xs font-semibold text-blue-600 dark:text-sky-400 hover:underline"
             >
-              <IconExternalLink size={13} />
-              <span>{safeUrl(p.link)}</span>
+              <IconExternalLink size={13} className="mt-0.5 shrink-0" />
+              <span className="min-w-0">{safeUrl(p.link)}</span>
             </a>
           )}
         </div>
