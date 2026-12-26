@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from './Icons';
-import { disablePush, enablePush, pushEnabled, pushPublicKey, supportsPush } from '../services/webPush';
+import { disablePush, enablePush, resumePush, testPush, pushPublicKey, supportsPush } from '../services/webPush';
 
 export function DeviceAlerts() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState('');
   const [key, setKey] = useState('');
   const supported = supportsPush();
@@ -13,16 +14,26 @@ export function DeviceAlerts() {
   useEffect(() => {
     let active = true;
     if (!supported) return;
-    pushEnabled().then(async on => {
+    pushPublicKey().catch(() => '').then(async publicKey => {
+      // Preserve the off switch during a push server outage.
+      const on = await resumePush(publicKey);
       if (!active) return;
+      setKey(publicKey);
       setEnabled(on);
-      const publicKey = await pushPublicKey();
-      if (active) setKey(publicKey);
+      if (!publicKey) setNotice('The push server is unavailable. Your inbox still works.');
     })
       .catch(() => { if (active) setNotice('Push alerts are currently unavailable. Your inbox still works.'); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [supported]);
+
+  async function runTest() {
+    setTesting(true);
+    setNotice('Waiting for a test push on this device. This also sends a test to your other subscribed devices.');
+    try { setNotice(await testPush()); }
+    catch { setNotice('Unable to confirm the test. Check your connection and try again.'); }
+    finally { setTesting(false); }
+  }
 
   async function toggle() {
     setBusy(true);
@@ -53,14 +64,20 @@ export function DeviceAlerts() {
         <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300" role="status">
           {!supported ? <>On iPhone or iPad, <Link className="underline" to="/install">add Pixel Minds to your Home Screen</Link> and open it there. Other devices need a browser with Web Push.</>
             : blocked ? 'Notifications are blocked. Allow them in site settings, then reload.'
-            : notice || (enabled ? 'On for this device. You can turn alerts off anytime.'
+            : notice || (enabled ? 'Registered on this device. Test push sends an alert to your subscribed devices.'
               : 'Get alerts even when the app is closed. Message previews may appear on your lock screen.')}
         </p>
       </div>
+      {enabled && key && !blocked && (
+        <button type="button" disabled={busy || testing} onClick={runTest}
+          className="rounded-full px-4 py-3 text-xs font-bold text-blue-700 dark:text-sky-300 border border-blue-400/50 cursor-pointer">
+          {testing ? 'Testing…' : 'Test push'}
+        </button>
+      )}
       {supported && (!blocked || enabled) && (
-        <button type="button" disabled={busy || (!enabled && !key)} onClick={toggle} aria-pressed={enabled}
+        <button type="button" disabled={busy || testing || (!enabled && !key)} onClick={toggle} aria-pressed={enabled}
           className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-4 py-3 font-bold text-xs cursor-pointer">
-          {busy ? 'Checking…' : enabled ? 'Turn off alerts' : 'Enable notifications'}
+          {busy ? 'Checking…' : enabled ? 'Turn off alerts' : Notification.permission === 'granted' ? 'Reconnect alerts' : 'Enable notifications'}
         </button>
       )}
     </section>

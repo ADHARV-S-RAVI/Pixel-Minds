@@ -47,6 +47,9 @@ test('inbox dismissal and device registration are scoped to the recipient and se
   }
   await db.exec(patch);
   await db.exec(patch);
+  const relay = readFileSync('supabase/migrations/20261220120000_web_push_delivery.sql', 'utf8');
+  await db.exec(relay);
+  await db.exec(relay);
   await db.exec(`
     INSERT INTO notifications(id,title,message,type) VALUES ('${note}','Title','Update','system');
     SET ROLE authenticated;
@@ -76,7 +79,50 @@ test('inbox dismissal and device registration are scoped to the recipient and se
   assert.deepEqual(await one('SELECT user_id FROM user_notifications WHERE dismissed_at IS NULL'), { user_id: b });
   await db.exec(`INSERT INTO user_notifications(user_id,notification_id) VALUES ('${a}','${note}')`);
   assert.deepEqual(await one("SELECT count(*)::int AS n FROM user_notifications WHERE dismissed_at IS NULL"), { n: 2 });
+  const resume = `SELECT resume_my_web_push('${endpoint}','${'A'.repeat(87)}','${'B'.repeat(22)}') AS ok`;
+  await db.exec("UPDATE web_push_devices SET session_id=gen_random_uuid(); SET ROLE authenticated");
+  assert.deepEqual(await one(resume), { ok: true });
+  await db.exec('RESET ROLE');
+  assert.deepEqual(await one('SELECT session_id FROM web_push_devices'), { session_id: sid });
+  const testPush = `SELECT test_my_web_push('${endpoint}') AS id`;
+  await db.exec('SET ROLE authenticated');
+  await assert.rejects(one(testPush), /Push webhook is missing/);
+  await assert.rejects(one("SELECT test_my_web_push('unregistered')"), /permission denied|insufficient_privilege/);
+  await db.exec(`
+    RESET ROLE;
+    CREATE SCHEMA vault;
+    CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);
+    INSERT INTO vault.decrypted_secrets VALUES
+      ('pixel_minds_push_url', 'https://example.test/api/web-push'),
+      ('pixel_minds_push_secret', repeat('s', 32));
+    CREATE SCHEMA net;
+    CREATE TABLE net.requests(target text, payload jsonb, authorized boolean);
+    CREATE FUNCTION net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int)
+      RETURNS void LANGUAGE sql AS $$
+        INSERT INTO net.requests VALUES(url,body,headers->>'x-push-secret' = repeat('s', 32))
+      $$;
+    SET ROLE authenticated;
+  `);
+  const test = await one(testPush) as { id: string };
+  await assert.rejects(one(testPush), /Wait one minute/);
+  await db.exec('RESET ROLE');
+  assert.deepEqual(await one('SELECT * FROM net.requests'), {
+    target: 'https://example.test/api/web-push', authorized: true,
+    payload: { type: 'INSERT', schema: 'public', table: 'user_notifications', record: { id: test.id } }
+  });
+  assert.deepEqual(await one(`SELECT title FROM web_push_delivery('${test.id}')`), { title: 'Pixel Minds push test' });
+  await db.exec(`
+    CREATE SCHEMA supabase_functions;
+    CREATE FUNCTION supabase_functions.http_request() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RETURN NEW; END $$;
+    CREATE TRIGGER dashboard AFTER INSERT ON user_notifications
+      FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://example.test/api/web-push','POST');
+    INSERT INTO user_notifications(user_id,notification_id) VALUES ('${a}','${note}');
+  `);
+  assert.deepEqual(await one('SELECT inbox_push_route() AS route'), { route: 'webhook' });
+  assert.deepEqual(await one('SELECT count(*)::int AS n FROM net.requests'), { n: 1 });
   await db.exec(`SET ROLE authenticated; SELECT my_web_push_device('remove','${endpoint}'); RESET ROLE`);
+  assert.deepEqual(await one(resume), { ok: false });
   assert.equal(await one('SELECT * FROM web_push_devices'), undefined);
 });
 

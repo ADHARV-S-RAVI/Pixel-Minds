@@ -1013,6 +1013,14 @@ export type Database = {
         Args: { p_scope: string; p_id?: string };
         Returns: number;
       };
+      resume_my_web_push: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string };
+        Returns: boolean;
+      };
+      test_my_web_push: {
+        Args: { p_endpoint: string };
+        Returns: string;
+      };
       my_web_push_device: {
         Args: { p_action: string; p_endpoint: string; p_p256dh?: string; p_auth?: string };
         Returns: boolean;

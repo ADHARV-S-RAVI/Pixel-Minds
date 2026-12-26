@@ -64,14 +64,24 @@ export default async function handler(req: Request, res: Response) {
     try {
       await sendNotification({
         endpoint: device.endpoint, keys: { auth: device.auth_key, p256dh: device.p256dh }
-      }, payload, { TTL: 900, timeout: 6000, vapidDetails: { subject, publicKey, privateKey } });
+      }, payload, { urgency: 'high', TTL: 900, timeout: 6000, vapidDetails: { subject, publicKey, privateKey } });
+      return 'accepted';
     } catch (err) {
       const status = (err as { statusCode?: number }).statusCode;
       if (status !== 404 && status !== 410) throw err;
       const { error } = await db.from('web_push_devices').delete().eq('id', device.device_id);
       if (error) throw error;
+      return 'expired';
     }
   }));
-  const failed = results.filter(result => result.status === 'rejected').length;
-  return res.status(failed ? 502 : 200).json({ failed });
+  // Log aggregate outcomes only. Never log endpoints, keys or notification contents.
+  const errors = results.flatMap(result => result.status === 'rejected'
+    ? [Number(result.reason?.statusCode) || 'sender'] : []);
+  const expired = results.filter(result => result.status === 'fulfilled' && result.value === 'expired').length;
+  const summary = {
+    eligible: results.length, accepted: results.length - expired - errors.length,
+    expired, failed: errors.length
+  };
+  if (errors.length) console.warn('Push dispatch failed', { ...summary, errors });
+  return res.status(errors.length ? 502 : 200).json(summary);
 }
