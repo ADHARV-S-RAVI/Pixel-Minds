@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { resumePush } from '../services/webPush';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
 import { getUserNotifications, markAllNotificationsAsRead, markNotificationAsRead } from '../services/notifications';
@@ -40,8 +39,6 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<InboxState>({ notifications: [] });
   useEffect(() => {
     if (!uid) return;
-    // A new sign-in can replace the session associated with an existing subscription.
-    void resumePush().catch(() => { /* Device settings can retry on demand. */ });
     let revision = 0;
     let timer: number;
     async function refresh(owner: string, request: number) {

@@ -1,31 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from './Icons';
-import { disablePush, enablePush, resumePush, testPush, pushPublicKey, supportsPush } from '../services/webPush';
+import { supportsPush, testPush } from '../services/webPush';
+import { useDevicePush } from '../contexts/useDevicePush';
 
 export function DeviceAlerts() {
-  const [enabled, setEnabled] = useState(false);
-  const [busy, setBusy] = useState(true);
+  const { status, change } = useDevicePush();
+  const enabled = status === 'on';
+  const busy = status === 'checking' || status === 'connecting';
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState('');
-  const [key, setKey] = useState('');
   const supported = supportsPush();
-
-  useEffect(() => {
-    let active = true;
-    if (!supported) return;
-    pushPublicKey().catch(() => '').then(async publicKey => {
-      // Preserve the off switch during a push server outage.
-      const on = await resumePush(publicKey);
-      if (!active) return;
-      setKey(publicKey);
-      setEnabled(on);
-      if (!publicKey) setNotice('The push server is unavailable. Your inbox still works.');
-    })
-      .catch(() => { if (active) setNotice('Push alerts are currently unavailable. Your inbox still works.'); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
-  }, [supported]);
 
   async function runTest() {
     setTesting(true);
@@ -35,23 +20,9 @@ export function DeviceAlerts() {
     finally { setTesting(false); }
   }
 
-  async function toggle() {
-    setBusy(true);
+  function toggle() {
     setNotice('');
-    try {
-      if (enabled) {
-        await disablePush();
-        setEnabled(false);
-      } else {
-        const on = await enablePush(key);
-        setEnabled(on);
-        if (!on) setNotice('Notifications are off. Allow them in your browser or device settings.');
-      }
-    } catch {
-      setNotice('Could not update push alerts. Check your connection and try again.');
-    } finally {
-      setBusy(false);
-    }
+    change(enabled ? 'disable' : 'enable');
   }
 
   const blocked = supported && Notification.permission === 'denied';
@@ -63,21 +34,27 @@ export function DeviceAlerts() {
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300" role="status">
           {!supported ? <>On iPhone or iPad, <Link className="underline" to="/install">add Pixel Minds to your Home Screen</Link> and open it there. Other devices need a browser with Web Push.</>
-            : blocked ? 'Notifications are blocked. Allow them in site settings, then reload.'
-            : notice || (enabled ? 'Registered on this device. Test push sends an alert to your subscribed devices.'
-              : 'Get alerts even when the app is closed. Message previews may appear on your lock screen.')}
+            : blocked ? 'Notifications are blocked. Allow them in device settings and return to this app.'
+            : status === 'error' ? 'Could not connect. Check your connection and retry here.'
+            : enabled ? notice || 'Notifications are on for this device, even when the app is closed.'
+            : busy ? 'Connecting this device…'
+              : 'Get alerts even when the app is closed. Message previews may appear on your lock screen.'}
         </p>
       </div>
-      {enabled && key && !blocked && (
-        <button type="button" disabled={busy || testing} onClick={runTest}
-          className="rounded-full px-4 py-3 text-xs font-bold text-blue-700 dark:text-sky-300 border border-blue-400/50 cursor-pointer">
-          {testing ? 'Testing…' : 'Test push'}
-        </button>
+      {enabled && !blocked && (
+        <details className="text-xs">
+          <summary className="cursor-pointer">Troubleshoot</summary>
+          <p className="my-2">Send a test alert to your subscribed devices.</p>
+          <button type="button" disabled={busy || testing} onClick={runTest}
+            className="rounded-full px-4 py-3 text-xs font-bold text-blue-700 dark:text-sky-300 border border-blue-400/50 cursor-pointer">
+            {testing ? 'Testing…' : 'Test push'}
+          </button>
+        </details>
       )}
       {supported && (!blocked || enabled) && (
-        <button type="button" disabled={busy || testing || (!enabled && !key)} onClick={toggle} aria-pressed={enabled}
+        <button type="button" disabled={busy || testing} onClick={toggle} aria-pressed={enabled}
           className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-4 py-3 font-bold text-xs cursor-pointer">
-          {busy ? 'Checking…' : enabled ? 'Turn off alerts' : Notification.permission === 'granted' ? 'Reconnect alerts' : 'Enable notifications'}
+          {busy ? 'Connecting…' : enabled ? 'Turn off alerts' : status === 'error' ? 'Retry' : 'Enable notifications'}
         </button>
       )}
     </section>

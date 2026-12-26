@@ -23,11 +23,7 @@ function matchesKey(sub: PushSubscription, publicKey: string) {
   return encoded === publicKey.replace(/=+$/, '');
 }
 
-export async function resumePush(publicKey?: string) {
-  if (!supportsPush() || Notification.permission !== 'granted') return false;
-  const registration = await navigator.serviceWorker.getRegistration();
-  const sub = await registration?.pushManager.getSubscription();
-  if (!sub || (publicKey && !matchesKey(sub, publicKey))) return false;
+async function resumePush(sub: PushSubscription) {
   const keys = sub.toJSON().keys;
   if (!keys?.auth || !keys.p256dh) return false;
   const { data, error } = await supabase.rpc('resume_my_web_push', {
@@ -78,7 +74,7 @@ export async function testPush() {
   }
 }
 
-export async function pushPublicKey(): Promise<string> {
+async function pushPublicKey(): Promise<string> {
   const response = await fetch('/api/web-push', { cache: 'no-store' });
   if (!response.ok) throw new Error('Push unavailable');
   const { publicKey } = await response.json();
@@ -86,31 +82,104 @@ export async function pushPublicKey(): Promise<string> {
   return publicKey;
 }
 
-export async function enablePush(publicKey: string) {
-  // The permission request must run directly in the button's user gesture.
-  if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') return false;
-  const registration = await Promise.race([
-    navigator.serviceWorker.ready,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Worker unavailable')), 10000))
-  ]);
-  const manager = registration.pushManager;
-  const previous = await manager.getSubscription();
-  if (previous && matchesKey(previous, publicKey) && await device('status', previous)) return true;
-  if (previous) {
-    await device('remove', previous);
-    await previous.unsubscribe();
-  }
-  const sub = await manager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+export function isInstalledApp() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    !!(navigator as Navigator & { standalone?: boolean }).standalone ||
+    document.referrer.startsWith('android-app://');
+}
+
+// OS permission survives unsubscribe. Remember an explicit opt-out and never
+// carry one account's consent over to another account on a shared device.
+const preferenceKey = 'pm:push-owner';
+let memoryPreference: string | null = null;
+function preference() {
+  try { return localStorage.getItem(preferenceKey) ?? memoryPreference; }
+  catch { return memoryPreference; }
+}
+function remember(choice: string) {
+  memoryPreference = choice;
+  try { localStorage.setItem(preferenceKey, choice); } catch { /* Session only. */ }
+}
+
+async function workerReady() {
+  let timer: number | undefined;
   try {
-    if (!await device('register', sub)) throw new Error('Device not registered');
-    return true;
-  } catch (error) {
-    await sub.unsubscribe();
-    throw error;
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error('Worker unavailable')), 12000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function disablePush() {
+let revision = 0;
+export async function connectPush(userId: string, explicit: boolean, signal: AbortSignal) {
+  const started = revision;
+  const check = () => {
+    if (signal.aborted || started !== revision) throw new DOMException('Cancelled', 'AbortError');
+  };
+  if (!supportsPush()) return false;
+  // Only the Enable tap can open a native prompt. Startup and focus never ask.
+  if (Notification.permission !== 'granted') {
+    if (!explicit || await Notification.requestPermission() !== 'granted') return false;
+  }
+  check();
+  const owner = preference();
+  if (!explicit && owner && owner !== userId) return false;
+  if (explicit) remember(userId);
+  const canEnroll = explicit || owner === userId || isInstalledApp();
+  const manager = (await workerReady()).pushManager;
+  let sub = await manager.getSubscription();
+  check();
+  if (!sub && !canEnroll) return false;
+  const key = await pushPublicKey();
+  const { data } = await supabase.auth.getSession();
+  check();
+  if (!data.session) throw new Error('Sign-in is not ready');
+  if (data.session.user.id !== userId) return false;
+
+  if (sub) {
+    const bound = await resumePush(sub);
+    check();
+    if (bound && matchesKey(sub, key)) {
+      remember(userId);
+      return true;
+    }
+    if (!canEnroll && !bound) return false;
+    // Never automatically replace a subscription that might belong to a
+    // different account. The register RPC also enforces endpoint ownership.
+    if (!matchesKey(sub, key) || (explicit && !bound)) {
+      if (!explicit && !bound && owner !== userId) return false;
+      await device('remove', sub);
+      check();
+      await sub.unsubscribe();
+      sub = null;
+    }
+  }
+  if (!sub) {
+    check();
+    const bytes = atob(key.replaceAll('-', '+').replaceAll('_', '/'));
+    sub = await manager.subscribe({
+      userVisibleOnly: true, applicationServerKey: Uint8Array.from(bytes, c => c.charCodeAt(0))
+    });
+  }
+  check();
+  // Keep the local subscription on transient failures so a retry can finish
+  // registration without requiring a second OS permission gesture.
+  if (!await device('register', sub)) throw new Error('Device not registered');
+  check();
+  remember(userId);
+  return true;
+}
+
+export async function disablePush(reason: 'logout' | 'opt-out' = 'opt-out') {
+  revision++;
+  // Sign-out still removes this endpoint. Only the same account can resume
+  // its previous opt-in on a later sign-in.
+  if (reason === 'opt-out' || !preference()) remember('off');
   if (!supportsPush()) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const sub = await registration?.pushManager.getSubscription();

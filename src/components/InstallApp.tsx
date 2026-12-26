@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { enablePush, pushPublicKey, supportsPush } from '../services/webPush';
+import { useDevicePush } from '../contexts/useDevicePush';
+import { isInstalledApp, supportsPush } from '../services/webPush';
 import { ArrowDown, CheckCircle2 } from './Icons';
 import { useAuth } from '../contexts/AuthContext';
 import { DeviceAlerts } from './DeviceAlerts';
@@ -121,57 +122,50 @@ export function InstallPage() {
   );
 }
 
-// A native permission dialog requires a tap. Resolve the key before offering the action.
+// Asking for OS permission is always tied to the user's Enable tap.
 export function PwaSuggestion({ userId }: { userId?: string }) {
   const state = useInstallState();
-  const app = window.matchMedia('(display-mode: standalone)').matches ||
-    !!(navigator as Navigator & { standalone?: boolean }).standalone;
-  const [offer, setOffer] = useState<{ key?: string }>();
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState('');
+  const app = isInstalledApp();
+  const { status, change } = useDevicePush();
+  const [offer, setOffer] = useState(false);
+  const busy = status === 'connecting';
   const seen = 'pm:alerts-offer:' + userId;
   const eligible = app
-    ? !!userId && supportsPush() && Notification.permission === 'default'
+    ? !!userId && supportsPush() && (status === 'error' || (status === 'off' && Notification.permission === 'default'))
     : state !== 'installed' && !alreadyInstalled();
+  const result = !app ? '' : status === 'on' ? 'Notifications are on for this device.'
+    : status === 'blocked' ? 'Allow notifications in device settings to receive alerts.'
+    : status === 'error' ? 'Could not connect. You can retry here.' : '';
 
   useEffect(() => {
-    if (!eligible) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
+    if (!eligible || offer) return;
+    let timer: number;
+    const present = () => {
+      if (document.hidden || document.querySelector('[aria-modal="true"], dialog[open]') ||
+          document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+        // Wait until the user finishes onboarding or returns to the app.
+        timer = window.setTimeout(present, 2500);
+        return;
+      }
       try {
         if (app ? localStorage.getItem(seen) : offeredThisVisit) return;
-        const key = app ? await pushPublicKey() : undefined;
-        if (cancelled || document.hidden || (app ? localStorage.getItem(seen) : offeredThisVisit) ||
-          document.querySelector('[aria-modal="true"], dialog[open]') ||
-          document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
         if (app) localStorage.setItem(seen, '1');
         else offeredThisVisit = true;
-        setOffer({ key });
-      } catch { /* Skip automatic offers if storage or push configuration is unavailable. */ }
-    }, app ? 2500 : 4000);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [app, eligible, seen]);
+      } catch { /* Private browsing can disable persistent storage. */ }
+      setOffer(true);
+    };
+    timer = window.setTimeout(present, app ? 2500 : 4000);
+    return () => clearTimeout(timer);
+  }, [app, eligible, offer, seen]);
 
   useEffect(() => {
     if (!offer || busy) return;
-    const timer = window.setTimeout(() => setOffer(undefined), result ? 6000 : 20000);
+    const timer = window.setTimeout(() => setOffer(false), result && status !== 'error' ? 6000 : 20000);
     return () => clearTimeout(timer);
-  }, [offer, busy, result]);
-
-  async function enable(key: string) {
-    setBusy(true);
-    try {
-      setResult(await enablePush(key) ? 'Notifications are on for this device.' :
-        'Notifications are off. You can allow them in device settings.');
-    } catch {
-      setResult('Could not enable alerts. Try again from Notifications.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [offer, busy, result, status]);
 
   if (!offer || (!app && state === 'installed')) return null;
-  const close = () => setOffer(undefined);
+  const close = () => setOffer(false);
   const title = app ? 'Get notifications?' : 'Add Pixel Minds to your device';
   return (
     <aside aria-label={title} className="fixed z-40 bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 sm:left-auto sm:right-6 sm:w-88 rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 shadow-xl border border-slate-200 dark:border-slate-700">
@@ -187,10 +181,10 @@ export function PwaSuggestion({ userId }: { userId?: string }) {
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 mt-3">
         <button type="button" onClick={close} className="text-xs font-bold px-3 min-h-11 cursor-pointer">{result || busy ? 'Close' : 'Not now'}</button>
-        {!result && (offer.key
-          ? <button type="button" disabled={busy} onClick={() => enable(offer.key!)}
+        {(!result || status === 'error') && (app
+          ? <button type="button" disabled={busy} onClick={() => change('enable')}
               className="min-h-11 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
-              {busy ? 'Enabling…' : 'Enable notifications'}
+              {busy ? 'Enabling…' : status === 'error' ? 'Retry' : 'Enable notifications'}
             </button>
           : <InstallButton onAction={close} />)}
       </div>
