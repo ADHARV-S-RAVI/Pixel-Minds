@@ -1,4 +1,3 @@
-import { InstallButton } from './components/InstallApp';
 import { ReferralAmount } from './contexts/Rewards';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
@@ -54,7 +53,7 @@ import { ReportModal } from './components/ReportModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { FAQSection } from './components/FAQSection';
 import { getCategoryMeta } from './utils/meta';
-import { renderWithHashtags, safeUrl } from './utils/text';
+import { renderWithHashtags, safeRedirectUrl, safeUrl } from './utils/text';
 import { containsProfanity } from './utils/moderation';
 import { applySeoMetadata } from './components/SeoManager';
 import { buildOpportunitySeo } from './seo/seoConfig';
@@ -335,7 +334,6 @@ export function Landing() {
                       <span>Share an Opportunity</span>
                     </button>
                   </Link>
-                  <InstallButton />
                 </div>
               </div>
 
@@ -3471,7 +3469,7 @@ export function Admin() {
   const [showCreateNotif, setShowCreateNotif] = useState(false);
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMessage, setNotifMessage] = useState('');
-  const [notifTarget, setNotifTarget] = useState<'everyone' | 'user'>('everyone');
+  const [notifTarget, setNotifTarget] = useState<'self' | 'everyone' | 'user'>('self');
   const [notifTargetUserId, setNotifTargetUserId] = useState<string>('');
   const [notifLink, setNotifLink] = useState('');
   const [notifType, setNotifType] = useState<'system' | 'announcement' | 'opportunity' | 'offer' | 'reminder'>('system');
@@ -3755,26 +3753,33 @@ export function Admin() {
       return;
     }
 
+    if (sendingNotif || !user) return;
+    const destination = notifLink.trim();
+    if (destination && !safeRedirectUrl(destination, '') && !safeUrl(destination)) {
+      say('Enter a site path starting with / or a full HTTP or HTTPS link.');
+      return;
+    }
+    if (notifTarget === 'everyone' && !window.confirm('Send this notification to all registered users? This may alert their devices immediately.')) return;
     setSendingNotif(true);
     try {
       const res = await sendAdminNotification({
         adminId: user?.uid,
         title: notifTitle.trim(),
         message: notifMessage.trim(),
-        target: notifTarget,
-        targetUserId: notifTarget === 'user' ? notifTargetUserId : undefined,
+        target: notifTarget === 'everyone' ? 'everyone' : 'user',
+        targetUserId: notifTarget === 'self' ? user.uid : notifTarget === 'user' ? notifTargetUserId : undefined,
         link: notifLink.trim() || undefined,
         type: notifType
       });
-      say(`Notification sent successfully to ${res.count} recipient${res.count === 1 ? '' : 's'}!`);
+      say(`Added to the inbox of ${res.count} recipient${res.count === 1 ? '' : 's'}!`);
       setNotifTitle('');
       setNotifMessage('');
       setNotifLink('');
-      setNotifTarget('everyone');
+      setNotifTarget('self');
       setNotifTargetUserId('');
       setShowCreateNotif(false);
-      const updatedList = await getAdminSentNotifications();
-      setAdminNotifications(updatedList);
+      setNotifPage(1);
+      setAdminNotifications(await getAdminSentNotifications());
     } catch (err: any) {
       console.error('Failed to send notification:', err);
       say(err?.message || 'Failed to send notification');
@@ -3938,7 +3943,13 @@ export function Admin() {
             {t}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {t === 'Overview' && (
+            <Btn type="button" className="!text-xs !rounded-full !px-3 !py-2"
+              onClick={() => { setT('Notifications'); setShowCreateNotif(true); }}>
+              <Send size={14} /> Send notification
+            </Btn>
+          )}
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-transparent hover:border-sky-400 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-white/10 transition"
@@ -4638,12 +4649,17 @@ export function Admin() {
         {/* NOTIFICATIONS TAB */}
         {t === 'Notifications' && (
           <div className="space-y-4">
-                  {showCreateNotif && (
+            {!showCreateNotif && (
+              <Btn type="button" onClick={() => setShowCreateNotif(true)}>
+                <Send size={16} /> Send notification
+              </Btn>
+            )}
+            {showCreateNotif && (
               <Card className="p-5 pm-glass-card bg-white/85 backdrop-blur-xl border border-white/90 shadow-sm text-[#0e1b33]">
                 <form onSubmit={handleSendAdminNotification} className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-black/8 pb-2">
-                    <h4 className="font-bold text-xs uppercase tracking-wider text-[#16171D]">Compose Notification</h4>
-                    <span className="text-[11px] text-[#7D756C]">Delivered directly to user NotificationBell</span>
+                  <div className="border-b border-black/8 pb-2">
+                    <h4 className="font-bold text-base">Compose notification</h4>
+                    <p className="text-xs mt-1">Sends to the inbox and triggers push alerts on subscribed devices when Web Push is configured.</p>
                   </div>
 
                   <div>
@@ -4665,6 +4681,7 @@ export function Admin() {
                         onChange={(e: any) => setNotifTarget(e.target.value)}
                         className="w-full rounded-xl border border-black/10 p-2.5 text-xs outline-none focus:border-[#C5A059] bg-white/80 text-[#16171D]"
                       >
+                        <option value="self">Only me (test)</option>
                         <option value="everyone">Everyone (All registered users)</option>
                         <option value="user">Specific User</option>
                       </select>
@@ -4729,10 +4746,10 @@ export function Admin() {
                   </div>
 
                   <div className="flex justify-end gap-2 pt-2 border-t border-black/8">
-                    <Btn v="outline" onClick={() => setShowCreateNotif(false)} className="!text-xs !rounded-full !px-4">Cancel</Btn>
+                    <Btn type="button" disabled={sendingNotif} v="outline" onClick={() => { setNotifTarget('self'); setShowCreateNotif(false); }} className="!text-xs !rounded-full !px-4">Cancel</Btn>
                     <Btn type="submit" disabled={sendingNotif} className="!text-xs !rounded-full !px-5 inline-flex items-center gap-1.5">
                       <Send size={13} />
-                      <span>{sendingNotif ? 'Dispatching...' : 'Send Notification'}</span>
+                      <span>{sendingNotif ? 'Sending…' : notifTarget === 'self' ? 'Send test' : notifTarget === 'everyone' ? 'Send to everyone' : 'Send notification'}</span>
                     </Btn>
                   </div>
                 </form>

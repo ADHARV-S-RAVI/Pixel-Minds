@@ -1,3 +1,4 @@
+import { InstallButton } from './InstallApp';
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -38,7 +39,7 @@ export function Footer() {
       <div className="w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#07101f]/70 backdrop-blur-sm px-4 py-4 sm:px-6 sm:py-5 shadow-xs transition-colors">
         {/* Top Section */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4">
-          <Link to="/install" className="text-sm font-bold text-blue-700 dark:text-sky-400">Install Pixel Minds</Link>
+          {location.pathname !== '/install' && <InstallButton />}
           {/* Left: Logo, Name & Tagline */}
           <div className="space-y-1">
             <Link to="/" className="inline-flex items-center gap-2 group">

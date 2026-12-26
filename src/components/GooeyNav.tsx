@@ -10,7 +10,6 @@ import {
   BarChart2,
   Bookmark,
   FileText,
-  ArrowDown,
   CircleHelp,
   Settings as SettingsIcon,
 } from '@/components/Icons';
@@ -244,7 +243,6 @@ const SECONDARY_ITEMS: NavItemDef[] = [
 ];
 
 const SUPPORT_ITEMS: NavItemDef[] = [
-  { to: '/install', label: 'Install app', icon: ArrowDown, exact: false },
   { to: '/faq', label: 'Help & Support', icon: CircleHelp, exact: false },
   { to: '/settings', label: 'Settings', icon: SettingsIcon, exact: false },
 ];

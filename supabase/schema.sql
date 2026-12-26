@@ -521,7 +521,7 @@ CREATE OR REPLACE FUNCTION public.send_notification_rpc(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_notif_id UUID;
@@ -529,7 +529,7 @@ DECLARE
   v_caller_id UUID;
 BEGIN
   -- 1. Strictly enforce Admin role on the caller
-  IF NOT public.is_admin() THEN
+  IF public.is_admin() IS NOT TRUE THEN
     RAISE EXCEPTION 'Access denied: Only administrators can dispatch notifications.';
   END IF;
 
@@ -556,7 +556,7 @@ BEGIN
     TRIM(p_message),
     COALESCE(p_type, 'system'),
     p_link,
-    COALESCE(p_admin_id, v_caller_id)
+    v_caller_id
   )
   RETURNING id INTO v_notif_id;
 
@@ -564,15 +564,13 @@ BEGIN
   IF p_target_user_id IS NOT NULL THEN
     -- Specific user delivery
     INSERT INTO public.user_notifications (user_id, notification_id, is_read)
-    VALUES (p_target_user_id, v_notif_id, FALSE)
-    ON CONFLICT (user_id, notification_id) DO NOTHING;
+    VALUES (p_target_user_id, v_notif_id, FALSE);
     v_inserted_count := 1;
   ELSE
     -- Broadcast to Everyone: insert for all registered profiles
     INSERT INTO public.user_notifications (user_id, notification_id, is_read)
     SELECT id, v_notif_id, FALSE
-    FROM public.profiles
-    ON CONFLICT (user_id, notification_id) DO NOTHING;
+    FROM public.profiles;
     GET DIAGNOSTICS v_inserted_count = ROW_COUNT;
   END IF;
 

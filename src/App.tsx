@@ -2,7 +2,7 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { Navigate, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Layout } from './ui';
 import { Landing, Opportunities, OppDetail, Feed, Profile, Leaderboard, Admin, FAQ, Support } from './pages';
-import { InstallPage } from './components/InstallApp';
+import { InstallPage, PwaSuggestion } from './components/InstallApp';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -126,6 +126,7 @@ export default function App() {
       <RouteSeoSync />
       {!import.meta.env.DEV && <Analytics />}
       <ReferralOnboardingModal />
+      {!authLoading && location.pathname === '/' && <PwaSuggestion key={user?.uid} userId={user?.uid} />}
       <PixelClickEffect />
       <Suspense fallback={<RouteFallback />}>
         <Routes>

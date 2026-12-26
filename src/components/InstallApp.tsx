@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
+import { enablePush, pushPublicKey, supportsPush } from '../services/webPush';
 import { ArrowDown, CheckCircle2 } from './Icons';
 import { useAuth } from '../contexts/AuthContext';
 import { DeviceAlerts } from './DeviceAlerts';
@@ -39,7 +40,7 @@ function useInstallState() {
   return useSyncExternalStore(subscribe, () => installed ? 'installed' : promptEvent ? 'ready' : 'manual');
 }
 
-export function InstallButton({ onPage = false }: { onPage?: boolean }) {
+export function InstallButton({ onPage = false, onAction }: { onPage?: boolean; onAction?: () => void }) {
   const state = useInstallState();
   const [failed, setFailed] = useState(false);
   const style = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs font-bold text-white hover:bg-blue-700 transition cursor-pointer';
@@ -49,10 +50,11 @@ export function InstallButton({ onPage = false }: { onPage?: boolean }) {
     : null;
   if (state === 'manual') return onPage
     ? (failed ? <p role="status">Use the browser steps below to install.</p> : null)
-    : <Link to="/install" className={style}>{label}</Link>;
+    : <Link to="/install" onClick={onAction} className={style}>{label}</Link>;
   return <button type="button" className={style} onClick={async () => {
     const event = promptEvent;
     if (!event) return;
+    onAction?.();
     promptEvent = undefined;
     notify();
     try {
@@ -96,5 +98,81 @@ export function InstallPage() {
       </div>
       {user ? <DeviceAlerts /> : <Link to="/login" className="block text-center text-sm font-bold text-blue-700 dark:text-sky-300">Sign in to enable notifications →</Link>}
     </main>
+  );
+}
+
+// A native permission dialog requires a tap. Resolve the key before offering the action.
+export function PwaSuggestion({ userId }: { userId?: string }) {
+  const state = useInstallState();
+  const app = window.matchMedia('(display-mode: standalone)').matches ||
+    !!(navigator as Navigator & { standalone?: boolean }).standalone;
+  const [offer, setOffer] = useState<{ key?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const seen = app ? 'pm:alerts-offer:' + userId : 'pm:install-offer';
+  const eligible = app
+    ? !!userId && supportsPush() && Notification.permission === 'default'
+    : state !== 'installed';
+
+  useEffect(() => {
+    if (!eligible) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        if (localStorage.getItem(seen)) return;
+        const key = app ? await pushPublicKey() : undefined;
+        if (cancelled || document.hidden || localStorage.getItem(seen) ||
+          document.querySelector('[aria-modal="true"], dialog[open]') ||
+          document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
+        localStorage.setItem(seen, '1');
+        setOffer({ key });
+      } catch { /* Skip automatic offers if storage or push configuration is unavailable. */ }
+    }, app ? 2500 : 7000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [app, eligible, seen]);
+
+  useEffect(() => {
+    if (!offer || busy) return;
+    const timer = window.setTimeout(() => setOffer(undefined), result ? 6000 : 20000);
+    return () => clearTimeout(timer);
+  }, [offer, busy, result]);
+
+  async function enable(key: string) {
+    setBusy(true);
+    try {
+      setResult(await enablePush(key) ? 'Notifications are on for this device.' :
+        'Notifications are off. You can allow them in device settings.');
+    } catch {
+      setResult('Could not enable alerts. Try again from Notifications.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!offer || (!app && state === 'installed')) return null;
+  const close = () => setOffer(undefined);
+  const title = app ? 'Get notifications?' : 'Add Pixel Minds to your device';
+  return (
+    <aside aria-label={title} className="fixed z-40 bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 sm:left-auto sm:right-6 sm:w-88 rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 shadow-xl border border-slate-200 dark:border-slate-700">
+      <div className="flex gap-3 items-start">
+        <img src="/icons/icon-192x192.png" alt="" className="size-10 rounded-xl" />
+        <div>
+          <h2 className="text-sm font-bold">{title}</h2>
+          <p role="status" className="text-xs leading-relaxed mt-1 text-slate-600 dark:text-slate-300">
+            {result || (app ? 'Get updates even when the app is closed. Previews may appear on your lock screen.'
+              : 'Open it from your home screen or desktop. You can also install later from the footer.')}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 mt-3">
+        <button type="button" onClick={close} className="text-xs font-bold px-3 min-h-11 cursor-pointer">{result || busy ? 'Close' : 'Not now'}</button>
+        {!result && (offer.key
+          ? <button type="button" disabled={busy} onClick={() => enable(offer.key!)}
+              className="min-h-11 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              {busy ? 'Enabling…' : 'Enable notifications'}
+            </button>
+          : <InstallButton onAction={close} />)}
+      </div>
+    </aside>
   );
 }

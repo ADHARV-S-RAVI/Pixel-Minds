@@ -1,9 +1,12 @@
 # Install Pixel Minds and enable Web Push
 
-The PWA installs from the HTTPS site. Choose **Install Pixel Minds** on the home page or visit
+The PWA installs from the HTTPS site. Choose **Install Pixel Minds** in the footer or visit
 `/install`. Chrome and Edge offer a native prompt when eligible. On iOS or iPadOS 16.4+
 open the site in Safari, select **Share → Add to Home Screen**, then launch the installed app.
-Use **Notifications** or **Settings → Device notifications** to opt in separately on each device.
+The home page offers installation once per browser. On the installed app’s home page,
+signed-in users with undecided permission get a separate one-time invitation when the
+push server is configured. Tap **Enable notifications** to request OS permission.
+Use **Notifications** or **Settings → Device notifications** to opt in later on each device.
 If permission is denied, allow notifications in site settings and reload.
 
 ## Configure a staging deployment first
@@ -11,6 +14,8 @@ If permission is denied, allow notifications in site settings and reload.
 1. Apply [the inbox and push migration](../supabase/migrations/20261217120000_inbox_web_push.sql)
    in the staging Supabase SQL editor after the existing migrations. It adds dismissal state,
    a private device table and scoped database functions. It does not send or clear existing alerts.
+   Then apply [the admin sender migration](../supabase/migrations/20261218120000_admin_notification_delivery.sql).
+   It replaces the send function and leaves existing inbox rows intact.
 2. Run `npm ci` and then `npx web-push generate-vapid-keys` once in a private terminal.
    Save the pair securely. Generate a separate random webhook secret with `openssl rand -hex 32`.
    Do not commit the values, paste them into chat, or use a VITE_ prefix for secrets.
@@ -36,7 +41,9 @@ If permission is denied, allow notifications in site settings and reload.
 5. Check that GET `/api/web-push` returns only a public key. A 503 means the server is missing
    configuration. A plain Vite preview serves static files and cannot run the Vercel function.
    Sign in with two staging users. Enable alerts only for the first and close the app.
-   Send a test notification only to that account through the admin UI. Check the device alert,
+   From **Admin → Send notification**, leave **Only me (test)** selected for your own
+   admin account or choose **Specific User** for the first staging user. The recipient
+   count measures inbox delivery. **Everyone** requires confirmation. Check the device alert,
    tap it to open the inbox, then disable alerts and repeat. Check **Clear read**, **Clear all**
    and single dismissals after reload. Verify the other recipient still has their own copy.
 6. Repeat the verified steps with production-specific settings only when ready to release.
