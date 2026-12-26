@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { DeviceAlerts } from '../components/DeviceAlerts';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -9,69 +10,18 @@ import {
   Inbox,
   AlertCircle,
   FileCheck2,
-  Trash2,
   ArrowLeft
 } from '@/components/Icons';
+import { InboxActions, DismissButton } from '../components/InboxActions';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  getUserNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  deleteNotification
-} from '../services/notifications';
+import { fetchNotifications, useInbox } from '../contexts/Inbox';
 import type { AppNotification } from '../types';
 
 export function Notifications() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const { notifications, loading, fetchError, markRead } = useInbox();
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
-
-  const fetchNotifications = async () => {
-    if (!user?.uid) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const data = await getUserNotifications(user.uid);
-      if (data.length === 0) {
-        const welcomeKey = `pm_notif_read_welcome_${user.uid}`;
-        const isWelcomeRead = localStorage.getItem(welcomeKey) === 'true';
-        const createdAtMs = user.created_at ? new Date(user.created_at).getTime() : 0;
-        const isBrandNewAccount = createdAtMs > 0 && Date.now() - createdAtMs < 5 * 60 * 1000;
-        if (isWelcomeRead || !isBrandNewAccount) {
-          setNotifications([]);
-        } else {
-          const welcomeNotif: AppNotification = {
-            id: `welcome_${user.uid}`,
-            notificationId: 'welcome',
-            title: 'Welcome to Pixel Minds!',
-            message: 'Explore hackathons, earn Pixels, and climb the global builder leaderboard.',
-            type: 'pixel',
-            link: '/opportunities',
-            isRead: false,
-            readAt: null,
-            createdAt: Date.now()
-          };
-          setNotifications([welcomeNotif]);
-        }
-      } else {
-        setNotifications(data);
-      }
-      setFetchError(null);
-    } catch (err: any) {
-      console.error('[Notifications Page] Failed to fetch:', err);
-      setFetchError(err?.message || 'Failed to load notifications');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchNotifications();
-  }, [user?.uid]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -79,15 +29,7 @@ export function Notifications() {
     e.stopPropagation();
     if (n.isRead) return;
     try {
-      if (n.id.startsWith('welcome_') && user?.uid) {
-        localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-      } else {
-        await markNotificationAsRead(n.id);
-      }
-      setNotifications((prev) =>
-        prev.map((item) => (item.id === n.id ? { ...item, isRead: true, readAt: Date.now() } : item))
-      );
-      window.dispatchEvent(new CustomEvent('pm:notification-update'));
+      await markRead(n);
     } catch (err) {
       console.error('Failed to mark read:', err);
     }
@@ -96,42 +38,16 @@ export function Notifications() {
   const handleMarkAll = async () => {
     if (!user?.uid || unreadCount === 0) return;
     try {
-      localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-      await markAllNotificationsAsRead(user.uid);
-      setNotifications((prev) =>
-        prev.map((item) => ({ ...item, isRead: true, readAt: Date.now() }))
-      );
-      window.dispatchEvent(new CustomEvent('pm:notification-update'));
+      await markRead();
     } catch (err) {
       console.error('Failed to mark all read:', err);
-    }
-  };
-
-  const handleDelete = async (e: React.MouseEvent, n: AppNotification) => {
-    e.stopPropagation();
-    try {
-      if (!n.id.startsWith('welcome_')) {
-        await deleteNotification(n.id);
-      }
-      setNotifications((prev) => prev.filter((item) => item.id !== n.id));
-      window.dispatchEvent(new CustomEvent('pm:notification-update'));
-    } catch (err) {
-      console.error('Failed to delete notification:', err);
     }
   };
 
   const handleNotificationClick = async (n: AppNotification) => {
     if (!n.isRead) {
       try {
-        if (n.id.startsWith('welcome_') && user?.uid) {
-          localStorage.setItem(`pm_notif_read_welcome_${user.uid}`, 'true');
-        } else {
-          await markNotificationAsRead(n.id);
-        }
-        setNotifications((prev) =>
-          prev.map((item) => (item.id === n.id ? { ...item, isRead: true, readAt: Date.now() } : item))
-        );
-        window.dispatchEvent(new CustomEvent('pm:notification-update'));
+        await markRead(n);
       } catch (err) {
         console.error('Failed to mark read:', err);
       }
@@ -196,7 +112,7 @@ export function Notifications() {
             <Bell size={24} />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-black text-[#0e1b33] dark:text-white tracking-tight">
                 Notifications
               </h1>
@@ -223,6 +139,8 @@ export function Notifications() {
         )}
       </div>
 
+      {user && <InboxActions userId={user.uid} items={notifications} />}
+      <DeviceAlerts />
       {/* Filter Tabs */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
         <div className="flex items-center gap-2">
@@ -344,15 +262,7 @@ export function Notifications() {
                     <Check size={14} strokeWidth={2.5} />
                   </button>
                 )}
-                {!n.id.startsWith('welcome_') && (
-                  <button
-                    onClick={(e) => handleDelete(e, n)}
-                    title="Delete notification"
-                    className="grid h-8 w-8 place-items-center rounded-xl pm-glass-control hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 transition cursor-pointer opacity-70 hover:opacity-100"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
+                {user && <DismissButton userId={user.uid} item={n} />}
               </div>
             </div>
           ))

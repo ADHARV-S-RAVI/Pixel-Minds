@@ -761,6 +761,7 @@ export type Database = {
       };
       user_notifications: {
         Row: {
+          dismissed_at: string | null;
           id: string;
           user_id: string;
           notification_id: string;
@@ -993,6 +994,14 @@ export type Database = {
       };
     };
     Functions: {
+      dismiss_my_notifications: {
+        Args: { p_scope: string; p_id?: string };
+        Returns: number;
+      };
+      my_web_push_device: {
+        Args: { p_action: string; p_endpoint: string; p_p256dh?: string; p_auth?: string };
+        Returns: boolean;
+      };
       admin_pixel_totals: {
         Args: Record<string, never>;
         Returns: { users: number; issued: number; spent: number; deducted: number };

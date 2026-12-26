@@ -45,3 +45,28 @@ self.addEventListener('fetch', event => {
     return response;
   })());
 });
+
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { /* use a generic alert */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'Pixel Minds', {
+    body: data.body || 'Open your inbox to see your latest update.',
+    icon: '/icons/icon-192x192.png',
+    tag: data.id ? 'pm-' + data.id : 'pm-update'
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  // Never navigate to an arbitrary URL from a push payload.
+  const inbox = new URL('/notifications', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find(client => client.url === inbox);
+    if (existing) {
+      existing.postMessage({ type: 'refresh-inbox' });
+      return existing.focus();
+    }
+    return self.clients.openWindow(inbox);
+  })());
+});

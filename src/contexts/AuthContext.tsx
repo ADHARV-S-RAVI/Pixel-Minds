@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { User } from '../types';
 import { getUserProfile, createUserProfile, updateUserProfile, generateUniqueUsername, sanitizeProfileLinks } from '../services/users';
 import { recordReferralSignup } from '../services/referrals';
+import { disablePush } from '../services/webPush';
 import { notifyPixelChange } from '../services/notifications';
 import { getAuthRedirectUrl } from '../utils/authRedirect';
 import { validateFullName, validateUsername } from '../utils/moderation';
@@ -659,6 +660,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionStorage.removeItem('pm_google_signup_pending');
       localStorage.removeItem('pm_google_signup_pending');
     }
+    if (scope !== 'others') await disablePush().catch(() => {});
     const { error } = await supabase.auth.signOut({ scope });
     if (error) throw error;
     if (scope !== 'others') {

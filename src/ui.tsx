@@ -3032,7 +3032,7 @@ export const Layout: FC = () => {
             </Link>
 
             {/* Notification Bell */}
-            <NotificationBell />
+            <NotificationBell key={user?.uid} />
 
             {/* User Avatar Menu or Auth Buttons */}
             {user ? (
