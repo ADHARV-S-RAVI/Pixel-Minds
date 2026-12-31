@@ -9,6 +9,12 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      ad_settings: {
+        Row: { id: number; enabled: boolean; home: string; listing: string; detail: string };
+        Insert: never;
+        Update: { enabled?: boolean; home?: string; listing?: string; detail?: string };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;

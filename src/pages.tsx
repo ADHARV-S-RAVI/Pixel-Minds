@@ -1,9 +1,10 @@
+import { AdSettings, Advertisement } from './components/Advertising';
 import { ApprovalAmount, ReferralAmount } from './contexts/Rewards';
 import { useRecommendationPool } from './components/useRecommendationPool';
 import { rankRecommendations } from './utils/recommendations';
 import { CardSkeleton } from './components/Loading';
 import { RecipientPicker } from './components/RecipientPicker';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import { Link, useParams, useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Pagination } from './components/Pagination';
@@ -512,6 +513,8 @@ export function Landing() {
           </div>
         </section>
 
+        <Advertisement placement="home" />
+
         {/* Upcoming Hackathons & Competitions */}
         <section>
           <SectionTitle t="Upcoming Hackathons & Competitions" to="/opportunities?cat=Hackathons" subtitle="High-impact hackathons and tech contests closing soon" />
@@ -893,8 +896,11 @@ export function Opportunities() {
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
-            {list.map((o) => (
-              <OppCard key={o.id} o={o} />
+            {list.map((o, index) => (
+              <Fragment key={o.id}>
+                <OppCard o={o} />
+                {!isSavedFilter && index === 7 && <Advertisement placement="listing" />}
+              </Fragment>
             ))}
           </div>
           <Pagination
@@ -1348,6 +1354,8 @@ export function OppDetail() {
           </Card>
         </aside>
       </div>
+
+      <Advertisement key={o.id} placement="detail" />
 
       {/* Related Opportunities */}
       <section className="mt-12 pt-8 border-t border-black/8">
@@ -2677,6 +2685,7 @@ const adminTabs: [string, any][] = [
   ['Users & Pixels', U],
   ['Pixel History', Coins],
   ['Reward Config', Sliders],
+  ['Advertising', Megaphone],
   ['Audit Logs', History]
 ];
 
@@ -3934,6 +3943,8 @@ export function Admin() {
 
       {/* Admin Panel Body */}
       <section className="min-w-0 space-y-6">
+
+        {t === 'Advertising' && <AdSettings />}
 
         {/* OVERVIEW TAB */}
         {t === 'Overview' && (
