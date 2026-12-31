@@ -162,10 +162,13 @@ export function PrivacyPolicy() {
         {/* Section 5 */}
         <section className="space-y-3">
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            5. Browser Storage &amp; Essential Tokens
+            5. Browser Storage &amp; Advertising
           </h2>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-            Pixel Minds does <strong>not</strong> use third-party advertising trackers or cross-site behavioral cookies. We use browser <code className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">localStorage</code> and <code className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">sessionStorage</code> strictly for essential functionality:
+            When advertising is enabled, Google AdSense may use cookies, device identifiers and your IP address to deliver and measure ads, prevent fraud and personalize ads where permitted. You can manage your preferences through the consent message where available or in <a className="underline" href="https://myadcenter.google.com/">My Ad Center</a>. Learn <a className="underline" href="https://policies.google.com/technologies/partner-sites">how Google uses information from partner sites</a>.
+          </p>
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+            We use browser <code className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">localStorage</code> and <code className="text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">sessionStorage</code> strictly for essential functionality:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
             <li><strong>Authentication &amp; OAuth State:</strong> Supabase session tokens and temporary PKCE redirect paths (<code className="text-xs">pm_auth_redirect</code>) to keep you signed in securely.</li>
