@@ -7,7 +7,10 @@ create table if not exists public.ad_settings (
   detail text not null default '' check (detail = '' or detail ~ '^[0-9]{10}$'),
   check (not enabled or home <> '' or listing <> '' or detail <> '')
 );
-insert into public.ad_settings (id) values (1) on conflict do nothing;
+-- Start with one shared responsive unit. Keep all subsequent admin edits.
+insert into public.ad_settings (id, home, listing, detail)
+values (1, '6896566788', '6896566788', '6896566788')
+on conflict (id) do nothing;
 alter table public.ad_settings enable row level security;
 revoke all on public.ad_settings from public, anon, authenticated;
 grant select on public.ad_settings to anon, authenticated;
