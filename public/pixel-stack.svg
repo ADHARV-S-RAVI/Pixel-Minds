@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180" fill="none">
+  <defs>
+    <linearGradient id="top" x2=".75" y2="1">
+      <stop stop-color="#8cf7ff"/><stop offset=".45" stop-color="#4cafff"/><stop offset="1" stop-color="#4352ff"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#63e1ff"/><stop offset=".47" stop-color="#2e77ff"/>
+      <stop offset=".51" stop-color="#2343df"/><stop offset="1" stop-color="#4b2dd2"/>
+    </linearGradient>
+    <linearGradient id="glass">
+      <stop stop-color="#ecffff"/><stop offset=".48" stop-color="#b5e9ff"/>
+      <stop offset=".51" stop-color="#7a98ff"/><stop offset="1" stop-color="#66d6ff"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#184cc6" stop-opacity=".65"/><stop offset="1" stop-color="#2874ff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="lid" d="M43 72Q35 67 43 62L97 34Q105 30 113 34L167 62Q175 67 167 72L113 100Q105 104 97 100Z"/>
+    <path id="edge" d="M39 67V80Q39 83 43 85L97 113Q105 117 113 113L167 85Q171 83 171 80V67L105 96Z"/>
+    <g id="layer" stroke="#cef6ff" stroke-width="1.4">
+      <use href="#edge" fill="url(#side)"/>
+      <use href="#lid" fill="url(#top)"/>
+    </g>
+    <g id="cube" stroke="#dffcfe" stroke-linejoin="round" stroke-width="1">
+      <path d="M0 6L12 0L24 6V20L12 26L0 20Z" fill="url(#side)"/>
+      <path d="M0 6L12 0L24 6L12 12Z" fill="url(#top)"/>
+    </g>
+    <path id="spark" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" fill="currentColor"/>
+  </defs>
+  <ellipse cx="105" cy="150" rx="91" ry="25" fill="url(#shadow)"/>
+  <path d="M29 99L107 59L183 99L105 140Z" stroke="#ffffff" stroke-opacity=".75" stroke-dasharray="3 4"/>
+  <use href="#layer" y="33"/>
+  <use href="#edge" y="13" fill="url(#glass)" stroke="#e9ffff"/>
+  <use href="#lid" y="13" fill="#e3faff" stroke="white"/>
+  <use href="#layer" y="-9"/>
+  <path d="M81 62L69 56L89 50M128 53L140 59L120 65M116 44L93 71" stroke="white" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <use href="#cube" transform="translate(27 21) rotate(-10 12 13)"/>
+  <use href="#cube" transform="translate(163 108) rotate(12 12 13) scale(.85)"/>
+  <use href="#cube" transform="translate(14 115) scale(.55)"/>
+  <use href="#spark" transform="translate(154 21) scale(1.1)" color="#367dff"/>
+  <use href="#spark" transform="translate(19 76)" color="white"/>
+  <use href="#spark" transform="translate(64 137) scale(.7)" color="white"/>
+  <use href="#spark" transform="translate(184 55) scale(.54)" color="#715dff"/>
+</svg>

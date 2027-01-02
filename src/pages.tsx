@@ -1,3 +1,4 @@
+import { TrendingOpportunities } from './components/TrendingOpportunities';
 import { HackathonTeams } from './components/HackathonTeams';
 import { AdSettings, Advertisement } from './components/Advertising';
 import { ApprovalAmount, ReferralAmount } from './contexts/Rewards';
@@ -303,38 +304,29 @@ export function Landing() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* CENTER COLUMN (Hero Section + Trending Opportunities) */}
         <div className="xl:col-span-8 space-y-6 min-w-0">
-          {/* Hero Section Card matching reference */}
-          <div className="pm-glass rounded-[28px] p-5 sm:p-8 relative overflow-hidden flex flex-col justify-between max-w-full">
-            {/* Ambient subtle light-blue glow */}
+          <div className="pm-glass home-hero rounded-[28px] p-5 sm:p-8 relative overflow-hidden">
             <div className="pointer-events-none absolute -top-16 -right-16 w-72 sm:w-80 h-72 sm:h-80 rounded-full bg-blue-400/15 blur-3xl max-w-full" />
-
-            {/* Flex container between Text & 3D Crystal Orb */}
-            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="max-w-md w-full">
-                {/* Headline matching image */}
-                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[#0e1b33] tracking-tight leading-[1.12]">
-                  Discover. Share.<br />
-                  <span className="text-[#2563eb]">Earn Pixels.</span>
-                </h1>
-
-                {/* Subtitle */}
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-3.5 max-w-sm">
-                  Find hackathons, internships, events, workshops and scholarships curated for the next generation of tech builders.
-                </p>
-
-                {/* CTA Buttons */}
-                <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
-                  <Link to="/opportunities" className="w-full sm:w-auto">
-                    <button className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#0e1b33] hover:bg-[#162B45] text-white px-5 sm:px-6 py-3 text-xs font-bold shadow-md shadow-slate-900/10 transition active:scale-[0.98] cursor-pointer">
-                      <span>Explore Opportunities</span>
-                      <ArrowRight size={14} />
-                    </button>
+            <div className="relative flex items-center justify-between gap-6">
+              <div className="md:max-w-md w-full">
+                <div className="relative">
+                  <img src="/pixel-stack.svg" alt="" className="home-hero-art pointer-events-none absolute md:hidden" />
+                  <h1 className="relative font-display text-2xl sm:text-4xl lg:text-5xl font-extrabold md:font-black text-[#0e1b33] tracking-tight leading-[1.12]">
+                    Discover. Share.<br />
+                    <span className="text-[#2563eb] dark:text-sky-400">Earn Pixels.</span>
+                  </h1>
+                  <p className="relative text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-3 md:mt-3.5 max-w-sm">
+                    <span className="md:hidden">Hackathons, internships and tech events in one place.</span>
+                    <span className="hidden md:inline">Find hackathons, internships, events, workshops and scholarships curated for the next generation of tech builders.</span>
+                  </p>
+                </div>
+                <div className="relative mt-4 md:mt-6 flex items-center gap-2.5 md:gap-3 sm:flex-wrap">
+                  <Link to="/opportunities" aria-label="Explore Opportunities" className="flex-1 sm:flex-none inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0e1b33] hover:bg-[#162B45] text-white px-3 sm:px-6 py-3 text-xs font-bold shadow-md shadow-slate-900/10 transition active:scale-[0.98]">
+                    <span>Explore<span className="max-[360px]:hidden"> Opportunities</span></span>
+                    <ArrowRight size={14} className="shrink-0" />
                   </Link>
-                  <Link to="/submit" className="w-full sm:w-auto">
-                    <button className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full pm-glass-control hover:bg-white text-[#0e1b33] px-5 sm:px-6 py-3 text-xs font-bold shadow-xs transition active:scale-[0.98] cursor-pointer">
-                      <Upload size={14} className="text-[#2563eb]" />
-                      <span>Share an Opportunity</span>
-                    </button>
+                  <Link to="/submit" aria-label="Share an Opportunity" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full pm-glass-control hover:bg-white text-[#0e1b33] px-4 sm:px-6 py-3 text-xs font-bold shadow-xs transition active:scale-[0.98]">
+                    <Upload size={14} className="text-[#2563eb] dark:text-sky-400" />
+                    <span>Share<span className="hidden sm:inline"> an Opportunity</span></span>
                   </Link>
                 </div>
               </div>
@@ -362,25 +354,7 @@ export function Landing() {
             </div>
           </div>
 
-          {/* Trending Opportunities */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-black text-[#0e1b33] tracking-tight">Trending Opportunities</h2>
-              </div>
-              <Link to="/opportunities" className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-blue-600 transition pm-glass-control px-3 py-1.5 rounded-full shadow-2xs">
-                <span>View all</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {cardsLoading && [1,2,3].map(i => <CardSkeleton key={i} />)}
-              {trending.slice(0, 3).map((o) => (
-                <OppCard key={o.id} o={o} variant="light" />
-              ))}
-            </div>
-          </div>
+          <TrendingOpportunities opportunities={trending} loading={cardsLoading} failed={failed} />
         </div>
 
         {/* RIGHT COLUMN (Featured Opportunity Card + Recent Activity) */}
@@ -1601,13 +1575,26 @@ export function Feed() {
 
         {/* Center Main Feed Column (min-w-0 guarantees responsiveness and prevents blowouts) */}
         <section className="space-y-4 min-w-0">
+          <Link
+            to="/find-team"
+            aria-label="Find Teammates"
+            className="feed-squad-link lg:hidden flex items-center gap-3 rounded-[22px] py-3 pl-3.5 pr-4 transition active:scale-[0.99]"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 text-white shadow-md shadow-blue-600/20">
+              <U size={23} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-display text-lg font-bold leading-tight tracking-tight">Find Teammates</span>
+              <span className="block mt-0.5 text-xs text-slate-600">Team up for your next hackathon</span>
+            </span>
+            <span className="ml-auto grid size-9 shrink-0 place-items-center rounded-full pm-glass-control text-blue-600">
+              <ArrowRight size={18} />
+            </span>
+          </Link>
           {/* Category Filters Bar */}
-          <div className="rounded-3xl pm-glass-card bg-white/35 backdrop-blur-2xl border border-white/50 p-3 sm:p-4 text-[#0e1b33] dark:text-white shadow-[0_12px_36px_rgba(14,50,120,0.08)] space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="font-['Outfit',sans-serif] font-bold text-sm text-[#0e1b33] dark:text-white">Community Feed</span>
-                
-              </div>
+          <div className="rounded-3xl pm-glass-card bg-white/35 backdrop-blur-2xl border border-white/50 p-3 sm:p-4 text-[#0e1b33] dark:text-white shadow-[0_12px_36px_rgba(14,50,120,0.08)] flex flex-wrap items-center justify-between gap-3 lg:block lg:space-y-3">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <span className="shrink-0 font-display font-bold text-sm text-[#0e1b33] dark:text-white">Community Feed</span>
               {/* Active Search / Hashtag / Category Filter Badge */}
               {(searchFilter || filterCategory !== 'All') && (
                 <div className="flex items-center gap-1.5 text-xs text-blue-600 dark:text-sky-400 bg-blue-50 dark:bg-sky-950/50 px-2.5 py-1 rounded-full border border-blue-200 dark:border-sky-800 font-bold truncate">

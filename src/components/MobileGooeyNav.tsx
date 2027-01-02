@@ -2,9 +2,8 @@ import { Users } from 'lucide-react';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Compass, Plus, MessageSquare, User, Layers, Trophy } from '@/components/Icons';
+import { Home, Compass, Plus, MessageSquare, Layers, Trophy } from '@/components/Icons';
 import { useTheme } from '../contexts/ThemeContext';
-import { AccountMenuContent } from './AccountMenu';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -212,7 +211,7 @@ export const MobileGooeyNav: React.FC = () => {
     if (p === '/' || p === '/home') return 0;
     if (p.startsWith('/find-team') || p.startsWith('/opportunities') || p.startsWith('/explore') || p.startsWith('/bookmarks')) return 1;
     if (p.startsWith('/feed')) return 3;
-    if (p.startsWith('/profile') || p.startsWith('/applications') || p.startsWith('/settings')) return 4;
+    if (p.startsWith('/leaderboard')) return 4;
     return -1; // e.g. /submit
   }, [location.pathname]);
 
@@ -230,6 +229,7 @@ export const MobileGooeyNav: React.FC = () => {
   // Imperative gooey trigger API to communicate between tab clicks and animation loop
   const gooeyControllerRef = useRef<{
     triggerTransition: (fromSlot: number, toSlot: number, onComplete: () => void) => void;
+    syncSlot: (slot: number) => void;
   } | null>(null);
 
   // Keep track of visual active slot
@@ -240,6 +240,7 @@ export const MobileGooeyNav: React.FC = () => {
   useEffect(() => {
     if (!animatingRef.current) {
       setDisplayedSlot(routeSlot);
+      gooeyControllerRef.current?.syncSlot(routeSlot);
     }
   }, [routeSlot]);
 
@@ -253,10 +254,7 @@ export const MobileGooeyNav: React.FC = () => {
     if (!stage || !canvas || !list || !overlay || !fallback) return;
 
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      fallback.style.display = 'block';
-    }
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    const gl = reduced ? null : canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     const pipeline = gl ? buildPipeline(gl) : null;
 
     fallback.style.display = pipeline ? 'none' : 'block';
@@ -306,7 +304,7 @@ export const MobileGooeyNav: React.FC = () => {
       for (const el of elements) {
         const slot = Number(el.dataset.slot);
         const r = el.getBoundingClientRect();
-        const pw = Math.min(r.width - 8, 52);
+        const pw = slot === 4 ? Math.min(r.width - 2, 80) : Math.min(r.width - 8, 52);
         const ph = 46;
         rects[slot] = {
           x: r.left - box.left + (r.width - pw) / 2,
@@ -360,7 +358,18 @@ export const MobileGooeyNav: React.FC = () => {
     };
 
     gooeyControllerRef.current = {
+      // Links outside the bar (including the profile menu) may select no tab.
+      syncSlot: (slot) => {
+        if (currentSlot === slot) return;
+        currentSlot = slot;
+        pillPos = rects[slot] ? { ...rects[slot] } : { x: 0, y: 0, w: 0, h: 0 };
+        wake();
+      },
       triggerTransition: (fromSlot: number, toSlot: number, onComplete: () => void) => {
+        if (reduced) {
+          onComplete();
+          return;
+        }
         if (!rects[toSlot]) {
           measureSlots();
         }
@@ -400,7 +409,7 @@ export const MobileGooeyNav: React.FC = () => {
 
           pillPos.x = fromRect.x + (toRect.x - fromRect.x) * eased;
           pillPos.y = fromRect.y + (toRect.y - fromRect.y) * eased;
-          pillPos.w = toRect.w;
+          pillPos.w = fromRect.w + (toRect.w - fromRect.w) * eased;
           pillPos.h = toRect.h;
         }
 
@@ -551,6 +560,7 @@ export const MobileGooeyNav: React.FC = () => {
 
     return () => {
       disposed = true;
+      animatingRef.current = false;
       gooeyControllerRef.current = null;
       cancelAnimationFrame(raf);
     };
@@ -580,14 +590,12 @@ export const MobileGooeyNav: React.FC = () => {
     triggerNavigation(targetSlot, targetPath);
   };
 
-  // Contextual action menus
+  // Explore action menu
   const [exploreMenuOpen, setExploreMenuOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
-  // Close menus on route change
+  // Close the menu on route change
   useEffect(() => {
     setExploreMenuOpen(false);
-    setProfileMenuOpen(false);
   }, [location.pathname]);
 
   // Explore gesture references
@@ -598,12 +606,6 @@ export const MobileGooeyNav: React.FC = () => {
   const explorePointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastExploreTapTimeRef = useRef(0);
 
-  // Profile gesture references
-  const profileLongPressTimerRef = useRef<number | null>(null);
-  const profilePointerDownRef = useRef(false);
-  const profileLongPressTriggeredRef = useRef(false);
-  const profilePointerStartRef = useRef<{ x: number; y: number } | null>(null);
-
   // Cleanup gesture timers on unmount
   useEffect(() => {
     return () => {
@@ -612,9 +614,6 @@ export const MobileGooeyNav: React.FC = () => {
       }
       if (longPressTimerRef.current !== null) {
         clearTimeout(longPressTimerRef.current);
-      }
-      if (profileLongPressTimerRef.current !== null) {
-        clearTimeout(profileLongPressTimerRef.current);
       }
     };
   }, []);
@@ -725,81 +724,6 @@ export const MobileGooeyNav: React.FC = () => {
         singleTapTimerRef.current = null;
       }
       triggerNavigation(1, '/explore');
-    }
-  };
-
-  // Profile gesture handlers
-  const handleProfilePointerDown = (e: React.PointerEvent) => {
-    if (!e.isPrimary && e.button !== 0) return;
-    profilePointerDownRef.current = true;
-    profileLongPressTriggeredRef.current = false;
-    profilePointerStartRef.current = { x: e.clientX, y: e.clientY };
-
-    if (profileLongPressTimerRef.current !== null) {
-      clearTimeout(profileLongPressTimerRef.current);
-    }
-    profileLongPressTimerRef.current = window.setTimeout(() => {
-      if (!profilePointerDownRef.current) return;
-      profileLongPressTriggeredRef.current = true;
-      try {
-        navigator.vibrate?.(40);
-      } catch {}
-      setProfileMenuOpen(true);
-    }, 500);
-  };
-
-  const handleProfilePointerMove = (e: React.PointerEvent) => {
-    if (!profilePointerDownRef.current || !profilePointerStartRef.current) return;
-    const dist = Math.hypot(
-      e.clientX - profilePointerStartRef.current.x,
-      e.clientY - profilePointerStartRef.current.y
-    );
-    if (dist > 10) {
-      if (profileLongPressTimerRef.current !== null) {
-        clearTimeout(profileLongPressTimerRef.current);
-        profileLongPressTimerRef.current = null;
-      }
-      profilePointerDownRef.current = false;
-    }
-  };
-
-  const handleProfilePointerUp = () => {
-    if (!profilePointerDownRef.current) return;
-    profilePointerDownRef.current = false;
-
-    if (profileLongPressTimerRef.current !== null) {
-      clearTimeout(profileLongPressTimerRef.current);
-      profileLongPressTimerRef.current = null;
-    }
-
-    if (profileLongPressTriggeredRef.current) {
-      return;
-    }
-
-    // Single tap on Profile: Navigate directly to /profile
-    triggerNavigation(4, '/profile');
-  };
-
-  const handleProfilePointerCancel = () => {
-    profilePointerDownRef.current = false;
-    profileLongPressTriggeredRef.current = false;
-    if (profileLongPressTimerRef.current !== null) {
-      clearTimeout(profileLongPressTimerRef.current);
-      profileLongPressTimerRef.current = null;
-    }
-  };
-
-  const handleProfileClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (e.detail === 0) {
-      triggerNavigation(4, '/profile');
-    }
-  };
-
-  const handleProfileKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      triggerNavigation(4, '/profile');
     }
   };
 
@@ -927,31 +851,17 @@ export const MobileGooeyNav: React.FC = () => {
             </a>
           </li>
 
-          {/* Slot 4: Profile with Long-Press Drop-Up Menu */}
+          {/* Slot 4: Leaderboard */}
           <li data-slot={4} className="flex">
-            <button
-              type="button"
-              onPointerDown={handleProfilePointerDown}
-              onPointerMove={handleProfilePointerMove}
-              onPointerUp={handleProfilePointerUp}
-              onPointerCancel={handleProfilePointerCancel}
-              onClick={handleProfileClick}
-              onKeyDown={handleProfileKeyDown}
-              onContextMenu={(e) => e.preventDefault()}
-              aria-label="Profile"
-              aria-haspopup="menu"
-              aria-expanded={profileMenuOpen}
-              style={{
-                touchAction: 'manipulation',
-                userSelect: 'none',
-                WebkitUserSelect: 'none',
-                WebkitTouchCallout: 'none',
-              }}
-              className="flex flex-col items-center justify-center w-full h-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer focus:outline-none"
+            <a
+              href="/leaderboard"
+              aria-current={routeSlot === 4 ? 'page' : undefined}
+              onClick={(e) => handleTabClick(e, 4, '/leaderboard')}
+              className="flex flex-col items-center justify-center w-full h-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             >
-              <User size={19} className="shrink-0" />
-              <span className="text-[10px] font-semibold mt-1 tracking-tight leading-none">Profile</span>
-            </button>
+              <Trophy size={19} className="shrink-0" />
+              <span className="text-[10px] font-semibold mt-1 tracking-tight leading-none font-display max-[360px]:scale-x-90">Leaderboard</span>
+            </a>
           </li>
         </ul>
 
@@ -983,10 +893,10 @@ export const MobileGooeyNav: React.FC = () => {
             <span className="text-[10px] font-bold text-white mt-1 tracking-tight leading-none">Feed</span>
           </li>
 
-          {/* Slot 4: Profile */}
+          {/* Slot 4: Leaderboard */}
           <li className="flex flex-col items-center justify-center w-full h-full text-white">
-            <User size={19} className="text-white shrink-0" />
-            <span className="text-[10px] font-bold text-white mt-1 tracking-tight leading-none">Profile</span>
+            <Trophy size={19} className="text-white shrink-0" />
+            <span className="text-[10px] font-bold text-white mt-1 tracking-tight leading-none font-display max-[360px]:scale-x-90">Leaderboard</span>
           </li>
         </ul>
       </div>
@@ -1049,30 +959,6 @@ export const MobileGooeyNav: React.FC = () => {
                 <Users size={16} className="text-blue-500 shrink-0" />
                 <span className="font-bold">Find a Team</span>
               </button>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* Profile Long-Press Drop-Up Menu */}
-      {profileMenuOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-50 lg:hidden pointer-events-auto">
-            <div
-              className="absolute inset-0 bg-black/20 transition-opacity cursor-pointer"
-              onClick={() => setProfileMenuOpen(false)}
-              aria-hidden="true"
-            />
-            <div
-              role="menu"
-              aria-label="Profile menu"
-              className="fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] right-2 sm:right-3 z-50 w-72 max-w-[calc(100vw-20px)] rounded-3xl border border-white/90 dark:border-slate-800/80 bg-white/95 dark:bg-[#0f1d33]/95 backdrop-blur-2xl p-3 shadow-2xl text-[#0e1b33] dark:text-white animate-in fade-in slide-in-from-bottom-3 duration-200 max-h-[calc(100vh-80px-env(safe-area-inset-bottom,0px))] overflow-y-auto select-none"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <AccountMenuContent
-                onClose={() => setProfileMenuOpen(false)}
-                showCloseButton={false}
-              />
             </div>
           </div>,
           document.body
