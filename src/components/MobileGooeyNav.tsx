@@ -181,27 +181,21 @@ export const MobileGooeyNav: React.FC = () => {
   const fallbackRef = useRef<HTMLSpanElement>(null);
 
   // Responsive width & height measurement
-  const [dimensions, setDimensions] = useState({ width: 390, height: 60 });
+  const [dimensions, setDimensions] = useState({ width: 0, height: 60 });
 
   useIsomorphicLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const box = el.getBoundingClientRect();
-      if (box.width > 0) {
-        setDimensions({
-          width: Math.round(box.width),
-          height: 60
-        });
-      }
+      const width = Math.round(box.width);
+      setDimensions(prev => prev.width === width ? prev : { width, height: 60 });
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
-    window.addEventListener('resize', updateSize);
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', updateSize);
     };
   }, []);
 
@@ -226,22 +220,10 @@ export const MobileGooeyNav: React.FC = () => {
     return `M 0,0 L ${cx - 58},0 C ${cx - 42},0 ${cx - 34},10 ${cx - 28},24 C ${cx - 18},40 ${cx + 18},40 ${cx + 28},24 C ${cx + 34},10 ${cx + 42},0 ${cx + 58},0 L ${width},0 L ${width},${height + 40} L 0,${height + 40} Z`;
   }, [cx, width, height]);
 
-  // Imperative gooey trigger API to communicate between tab clicks and animation loop
-  const gooeyControllerRef = useRef<{
-    triggerTransition: (fromSlot: number, toSlot: number, onComplete: () => void) => void;
-    syncSlot: (slot: number) => void;
-  } | null>(null);
-
-  // Keep track of visual active slot
-  const [displayedSlot, setDisplayedSlot] = useState<number>(routeSlot);
-  const animatingRef = useRef(false);
-
-  // Sync displayedSlot if route changed externally (e.g. browser back button)
+  // Follow the router. A tap should never have to wait for a visual transition.
+  const selectSlot = useRef<((slot: number) => void) | null>(null);
   useEffect(() => {
-    if (!animatingRef.current) {
-      setDisplayedSlot(routeSlot);
-      gooeyControllerRef.current?.syncSlot(routeSlot);
-    }
+    selectSlot.current?.(routeSlot);
   }, [routeSlot]);
 
   // Liquid animation engine
@@ -251,7 +233,7 @@ export const MobileGooeyNav: React.FC = () => {
     const list = listRef.current;
     const overlay = overlayRef.current;
     const fallback = fallbackRef.current;
-    if (!stage || !canvas || !list || !overlay || !fallback) return;
+    if (!width || !stage || !canvas || !list || !overlay || !fallback) return;
 
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const gl = reduced ? null : canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
@@ -275,8 +257,6 @@ export const MobileGooeyNav: React.FC = () => {
       to: number;
       startTime: number;
       duration: number;
-      onComplete?: () => void;
-      completed: boolean;
     } | null = null;
 
     const measureSlots = () => {
@@ -357,35 +337,27 @@ export const MobileGooeyNav: React.FC = () => {
       }
     };
 
-    gooeyControllerRef.current = {
-      // Links outside the bar (including the profile menu) may select no tab.
-      syncSlot: (slot) => {
-        if (currentSlot === slot) return;
+    selectSlot.current = (slot) => {
+      if (slot === (transitionState?.to ?? currentSlot)) return;
+      const from = transitionState?.to ?? currentSlot;
+      transitionState = null;
+      drops.length = 0;
+      if (reduced || !rects[from] || !rects[slot]) {
         currentSlot = slot;
         pillPos = rects[slot] ? { ...rects[slot] } : { x: 0, y: 0, w: 0, h: 0 };
-        wake();
-      },
-      triggerTransition: (fromSlot: number, toSlot: number, onComplete: () => void) => {
-        if (reduced) {
-          onComplete();
-          return;
-        }
-        if (!rects[toSlot]) {
-          measureSlots();
-        }
+      } else {
         const now = performance.now();
-        emitDrops(fromSlot, toSlot, now);
-        transitionState = {
-          from: fromSlot,
-          to: toSlot,
-          startTime: now,
-          duration: 320, // 320ms liquid journey
-          onComplete,
-          completed: false
-        };
-        wake();
+        emitDrops(from, slot, now);
+        transitionState = { from, to: slot, startTime: now, duration: 260 };
       }
+      wake();
     };
+
+    // Reuse uniform storage instead of allocating four buffers per frame.
+    const pillsArr = new Float32Array(MAX_PILLS * 4);
+    const dropsArr = new Float32Array(MAX_DROPS * 4);
+    const tailsArr = new Float32Array(MAX_DROPS * 2);
+    const tintsArr = new Float32Array(MAX_DROPS * 3);
 
     const update = (now: number) => {
       if (disposed) return;
@@ -413,16 +385,13 @@ export const MobileGooeyNav: React.FC = () => {
           pillPos.h = toRect.h;
         }
 
-        if (progress >= 1.0 && !transitionState.completed) {
-          transitionState.completed = true;
+        if (progress >= 1) {
           currentSlot = transitionState.to;
           if (rects[currentSlot]) {
             targetPos = { ...rects[currentSlot] };
             pillPos = { ...targetPos };
           }
-          const cb = transitionState.onComplete;
           transitionState = null;
-          if (cb) cb();
         }
       } else {
         // Idle tracking
@@ -479,16 +448,12 @@ export const MobileGooeyNav: React.FC = () => {
           // Deep dark liquid pill
           gl.uniform3f(pipeline.uniforms.uPill, 0.043, 0.082, 0.157);
 
-          const pillsArr = new Float32Array(MAX_PILLS * 4);
           pillsArr[0] = pillPos.x + pillPos.w / 2 + MARGIN;
           pillsArr[1] = pillPos.y + pillPos.h / 2 + MARGIN;
           pillsArr[2] = pillPos.w / 2;
           pillsArr[3] = pillPos.h / 2;
           gl.uniform4fv(pipeline.uniforms.uPills, pillsArr);
 
-          const dropsArr = new Float32Array(MAX_DROPS * 4);
-          const tailsArr = new Float32Array(MAX_DROPS * 2);
-          const tintsArr = new Float32Array(MAX_DROPS * 3);
           let count = 0;
           for (let i = 0; i < drops.length && i < MAX_DROPS; i++) {
             const drop = drops[i];
@@ -560,35 +525,11 @@ export const MobileGooeyNav: React.FC = () => {
 
     return () => {
       disposed = true;
-      animatingRef.current = false;
-      gooeyControllerRef.current = null;
+      selectSlot.current = null;
+      if (pipeline && gl) gl.deleteProgram(pipeline.program);
       cancelAnimationFrame(raf);
     };
-  }, [width, height, isDark]);
-
-  // Tab switch handler: Plays gooey animation FIRST, then navigates to target tab upon arrival
-  const triggerNavigation = (targetSlot: number, targetPath: string) => {
-    if (animatingRef.current) return;
-    if (targetSlot === displayedSlot && location.pathname === targetPath) return;
-
-    if (!gooeyControllerRef.current || displayedSlot < 0 || targetSlot === displayedSlot) {
-      setDisplayedSlot(targetSlot);
-      navigate(targetPath);
-      return;
-    }
-
-    animatingRef.current = true;
-    gooeyControllerRef.current.triggerTransition(displayedSlot, targetSlot, () => {
-      animatingRef.current = false;
-      setDisplayedSlot(targetSlot);
-      navigate(targetPath);
-    });
-  };
-
-  const handleTabClick = (e: React.MouseEvent, targetSlot: number, targetPath: string) => {
-    e.preventDefault();
-    triggerNavigation(targetSlot, targetPath);
-  };
+  }, [width, height]);
 
   // Explore action menu
   const [exploreMenuOpen, setExploreMenuOpen] = useState(false);
@@ -679,14 +620,14 @@ export const MobileGooeyNav: React.FC = () => {
       singleTapTimerRef.current = null;
       lastExploreTapTimeRef.current = 0;
       // Double tap: navigate directly to Opportunities without flashing Story Stack
-      triggerNavigation(1, '/opportunities');
+      navigate('/opportunities');
     } else {
       lastExploreTapTimeRef.current = now;
       singleTapTimerRef.current = window.setTimeout(() => {
         singleTapTimerRef.current = null;
         lastExploreTapTimeRef.current = 0;
         // Single tap: navigate to Story Stack
-        triggerNavigation(1, '/explore');
+        navigate('/explore');
       }, 280);
     }
   };
@@ -712,7 +653,7 @@ export const MobileGooeyNav: React.FC = () => {
         clearTimeout(singleTapTimerRef.current);
         singleTapTimerRef.current = null;
       }
-      triggerNavigation(1, '/explore');
+      navigate('/explore');
     }
   };
 
@@ -723,7 +664,7 @@ export const MobileGooeyNav: React.FC = () => {
         clearTimeout(singleTapTimerRef.current);
         singleTapTimerRef.current = null;
       }
-      triggerNavigation(1, '/explore');
+      navigate('/explore');
     }
   };
 
@@ -799,14 +740,14 @@ export const MobileGooeyNav: React.FC = () => {
         <ul ref={listRef} className="relative z-20 grid grid-cols-5 w-full h-full m-0 p-0 list-none">
           {/* Slot 0: Home */}
           <li data-slot={0} className="flex">
-            <a
-              href="/"
-              onClick={(e) => handleTabClick(e, 0, '/')}
+            <Link
+              to="/"
+              aria-current={routeSlot === 0 ? 'page' : undefined}
               className="flex flex-col items-center justify-center w-full h-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             >
               <Home size={19} className="shrink-0" />
               <span className="text-[10px] font-semibold mt-1 tracking-tight leading-none">Home</span>
-            </a>
+            </Link>
           </li>
 
           {/* Slot 1: Explore with Multi-Gesture System (Single tap: Stories, Double tap: Opportunities, Long press: Choice Menu) */}
@@ -841,27 +782,26 @@ export const MobileGooeyNav: React.FC = () => {
 
           {/* Slot 3: Feed */}
           <li data-slot={3} className="flex">
-            <a
-              href="/feed"
-              onClick={(e) => handleTabClick(e, 3, '/feed')}
+            <Link
+              to="/feed"
+              aria-current={routeSlot === 3 ? 'page' : undefined}
               className="flex flex-col items-center justify-center w-full h-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             >
               <MessageSquare size={19} className="shrink-0" />
               <span className="text-[10px] font-semibold mt-1 tracking-tight leading-none">Feed</span>
-            </a>
+            </Link>
           </li>
 
           {/* Slot 4: Leaderboard */}
           <li data-slot={4} className="flex">
-            <a
-              href="/leaderboard"
+            <Link
+              to="/leaderboard"
               aria-current={routeSlot === 4 ? 'page' : undefined}
-              onClick={(e) => handleTabClick(e, 4, '/leaderboard')}
               className="flex flex-col items-center justify-center w-full h-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             >
               <Trophy size={19} className="shrink-0" />
               <span className="text-[10px] font-semibold mt-1 tracking-tight leading-none font-display max-[360px]:scale-x-90">Leaderboard</span>
-            </a>
+            </Link>
           </li>
         </ul>
 
@@ -925,7 +865,7 @@ export const MobileGooeyNav: React.FC = () => {
                 role="menuitem"
                 onClick={() => {
                   setExploreMenuOpen(false);
-                  triggerNavigation(1, '/explore');
+                  navigate('/explore');
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer min-h-[38px] active:scale-[0.98]"
               >
@@ -940,7 +880,7 @@ export const MobileGooeyNav: React.FC = () => {
                 role="menuitem"
                 onClick={() => {
                   setExploreMenuOpen(false);
-                  triggerNavigation(1, '/opportunities');
+                  navigate('/opportunities');
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 hover:text-amber-600 dark:hover:text-amber-400 transition cursor-pointer min-h-[38px] active:scale-[0.98]"
               >
@@ -952,7 +892,7 @@ export const MobileGooeyNav: React.FC = () => {
                 role="menuitem"
                 onClick={() => {
                   setExploreMenuOpen(false);
-                  triggerNavigation(1, '/find-team');
+                  navigate('/find-team');
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 hover:text-blue-600 dark:hover:text-blue-400 transition cursor-pointer min-h-[44px] active:scale-[0.98]"
               >

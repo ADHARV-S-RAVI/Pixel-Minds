@@ -1,3 +1,4 @@
+import { CategorySlider, OpportunityCollection } from './components/HomeCollections';
 import { TrendingOpportunities } from './components/TrendingOpportunities';
 import { HackathonTeams } from './components/HackathonTeams';
 import { AdSettings, Advertisement } from './components/Advertising';
@@ -262,9 +263,9 @@ export function Landing() {
       })
       .catch(() => { if (active) { setFailed(true); setCardsLoading(false); } });
 
-    getCommunityPosts(false)
+    getCommunityPosts(false, undefined, 2)
       .then((posts) => {
-        setCommunityPosts(posts);
+        if (active) setCommunityPosts(posts);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -464,130 +465,30 @@ export function Landing() {
       {/* ============================================================ */}
       {/* SECONDARY SECTIONS: Categories, Hackathons, Internships, etc. */}
       {/* ============================================================ */}
-      <div className="space-y-12 pt-6">
-        {/* Explore Categories */}
-        <section>
-          <SectionTitle t="Explore Categories" subtitle="Browse opportunities tailored to your tech career pathway" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {Array.from(new Set([...cats, ...(counts?.keys() ?? [])])).map((c) => {
-              const metaInfo = getCategoryMeta(c);
-              const I = metaInfo.Icon;
-              const count = counts?.get(c) ?? 0;
-              return (
-                <Link key={c} to={'/opportunities?cat=' + encodeURIComponent(c)} className="group min-w-0 [overflow-wrap:anywhere]">
-                  <div className="rounded-2xl pm-glass-card border border-white/90 p-4 shadow-2xs transition-all duration-200 group-hover:-translate-y-1 group-hover:border-blue-400/50 group-hover:shadow-md">
-                    <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200/60 dark:border-sky-400/30 text-blue-600 dark:text-sky-300 shadow-2xs group-hover:bg-[#112240] group-hover:text-white transition">
-                      <I size={18} />
-                    </div>
-                    <p className="text-xs font-bold text-[#0e1b33] dark:text-white group-hover:text-blue-600 dark:group-hover:text-sky-400 transition">{c}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{counts ? count + ' listed' : failed ? 'Unavailable' : 'Loading…'}</p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
+      <div className="space-y-7 sm:space-y-10">
+        <CategorySlider counts={counts} failed={failed} />
         <Advertisement placement="home" />
-
-        {/* Upcoming Hackathons & Competitions */}
-        <section>
-          <SectionTitle t="Upcoming Hackathons & Competitions" to="/opportunities?cat=Hackathons" subtitle="High-impact hackathons and tech contests closing soon" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            {hackathons.slice(0, 4).map((o) => {
-              const metaInfo = getCategoryMeta(o.cat);
-              const I = metaInfo.Icon;
-              return (
-                <div
-                  key={o.id}
-                  className="group relative flex flex-col justify-between rounded-2xl pm-glass-card border border-white/90 p-4 sm:p-5 hover:border-blue-400/60 hover:shadow-md transition-all duration-200 text-[#0e1b33] min-h-[160px] h-full"
-                >
-                  <div>
-                    {/* Top Badges Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100/90 dark:bg-blue-500/20 border border-blue-200/80 dark:border-blue-400/30 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:text-blue-200">
-                          <I size={12} className="text-blue-600 dark:text-blue-300 shrink-0" />
-                          <span className="truncate">{o.cat || 'Hackathon'}</span>
-                        </span>
-                        <span className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-sky-500/15 border border-slate-200/80 dark:border-sky-400/30 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-sky-200">
-                          {o.mode}
-                        </span>
-                      </div>
-                      {o.isExpired ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 px-2 py-0.5 rounded-full shrink-0">
-                          <span>Closed</span>
-                        </span>
-                      ) : o.days > 0 && o.days <= 14 ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-2 py-0.5 rounded-full shrink-0">
-                          <Clock size={10} className="text-amber-600 dark:text-amber-300" />
-                          <span>{o.days === 1 ? '1d left' : `${o.days}d left`}</span>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Title & Organization */}
-                    <Link to={'/opportunities/' + o.id} className="block group-hover:text-blue-600 transition">
-                      <h3 className="font-extrabold text-sm sm:text-base text-[#0e1b33] tracking-tight leading-snug line-clamp-2">
-                        {o.title}
-                      </h3>
-                    </Link>
-                    {o.org && (
-                      <p className="text-xs text-slate-500 font-medium mt-1 truncate">
-                        by {o.org}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Bottom Footer: Deadline, Prize & View Button */}
-                  <div className="mt-3.5 pt-3 border-t border-slate-200/50 flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 min-w-0">
-                      <span className="flex items-center gap-1 shrink-0">
-                        <Calendar size={12} className="text-slate-400" />
-                        <span className="text-[11px] font-medium text-slate-600">{o.deadline}</span>
-                      </span>
-                      {o.prize && (
-                        <span className="flex items-center gap-1 font-bold text-amber-600 shrink-0">
-                          <Trophy size={12} className="text-amber-500" />
-                          <span className="text-[11px] truncate max-w-[120px] sm:max-w-[140px]">{o.prize}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <BtnLink
-                      to={'/opportunities/' + o.id}
-                      v="outline"
-                      className="!py-1.5 !px-3.5 !text-xs !min-h-8 shrink-0 !rounded-full hover:!border-blue-400 hover:!text-blue-600"
-                    >
-                      <span>View</span>
-                      <ArrowRight size={12} />
-                    </BtnLink>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Internships & Fellowships */}
-        <section>
-          <SectionTitle t="Internships & Fellowships" to="/opportunities?cat=Internships" subtitle="Fast-track your developer career" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {internships.slice(0, 3).map((o) => (
-              <OppCard key={o.id} o={o} variant="light" />
-            ))}
-          </div>
-        </section>
-
-        {/* Tech Events & Workshops */}
-        <section>
-          <SectionTitle t="Tech Events & Workshops" to="/opportunities?cat=Events" subtitle="Learn new frameworks and meet builders" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {events.slice(0, 3).map((o) => (
-              <OppCard key={o.id} o={o} variant="light" />
-            ))}
-          </div>
-        </section>
+        <OpportunityCollection
+          title="Upcoming Hackathons & Competitions"
+          category="Hackathons"
+          items={hackathons}
+          loading={cardsLoading}
+          failed={failed}
+        />
+        <OpportunityCollection
+          title="Internships & Fellowships"
+          category="Internships"
+          items={internships}
+          loading={cardsLoading}
+          failed={failed}
+        />
+        <OpportunityCollection
+          title="Tech Events & Workshops"
+          category="Events"
+          items={events}
+          loading={cardsLoading}
+          failed={failed}
+        />
 
         {/* Community Activity & Leaderboard Preview */}
         <section className="grid gap-6 md:grid-cols-3">

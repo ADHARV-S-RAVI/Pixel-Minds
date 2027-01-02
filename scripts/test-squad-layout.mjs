@@ -4,10 +4,12 @@ import { loadEnv, preview } from 'vite';
 import assert from 'node:assert/strict';
 const { VITE_SUPABASE_URL } = loadEnv('production', process.cwd());
 const storageKey = 'sb-' + new URL(VITE_SUPABASE_URL).hostname.split('.')[0] + '-auth-token';
-const opps = Array.from({ length: 5 }, (_, i) => ({
-  id: '5eaaa834-0e64-4ee2-962a-3edcc765120' + i,
-  category: 'Hackathons',
-  title: 'Campus Code Sprint',
+const categories = ['Hackathons', 'Competitions', 'Internships', 'Fellowships', 'Events', 'Workshops'];
+const opps = Array.from({ length: categories.length * 2 }, (_, i) => ({
+  id: '5eaaa834-0e64-4ee2-962a-3edcc76512' + String(i).padStart(2, '0'),
+  category: categories[i % categories.length],
+  title: i ? 'Engineering and Design Programme ' + i : 'Campus Code Sprint',
+  prize: '₹1,00,000 + mentorship and incubation',
   organizer: 'Tech Club',
   description: 'A campus hackathon.',
   mode: 'online',
@@ -117,7 +119,7 @@ try {
   const check = async (label) => {
     const overflow = await p.evaluate(() => [
       document.documentElement.scrollWidth - innerWidth,
-      ...Array.from(document.querySelectorAll('.squad article,.squad dialog[open],.sq-hero,.sq-tabs')).map(
+      ...Array.from(document.querySelectorAll('.squad article,.squad dialog[open],.sq-hero,.sq-tabs,.pm-compact')).map(
         (el) => el.scrollWidth - el.clientWidth,
       ),
     ]);
@@ -128,8 +130,8 @@ try {
   for (const width of [360, 1366]) {
     await p.setViewportSize({ width, height: 880 });
     await p.goto(base);
-    await p.getByRole('button', { name: 'Play slideshow' }).waitFor();
     await selected(1).waitFor();
+    assert.equal(await p.getByRole('button', { name: /play slideshow|pause slideshow/i }).count(), 0);
     await click('Next trending opportunity');
     await selected(2).waitFor();
     await click('Previous trending opportunity');
@@ -137,10 +139,22 @@ try {
     await p.mouse.move(0, 0);
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await selected(2).waitFor();
-    await click('Pause slideshow');
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await check('trending ' + width);
-    console.log('carousel ok', width);
+    const track = p.locator('.pm-categories');
+    const hackathons = track.getByRole('link', { name: 'Hackathons 2 listed' });
+    await hackathons.waitFor();
+    assert.equal(await hackathons.getAttribute('href'), '/opportunities?cat=Hackathons');
+    await click('Next categories');
+    await p.waitForFunction(() => document.querySelector('.pm-categories').scrollLeft > 0);
+    await click('Previous categories');
+    await p.waitForFunction(() => document.querySelector('.pm-categories').scrollLeft === 0);
+    const grids = await p.locator('.pm-collection-grid').evaluateAll((els) =>
+      els.map((el) => [getComputedStyle(el).gridTemplateColumns.split(' ').length, el.querySelectorAll('.pm-compact').length]),
+    );
+    assert.deepEqual(grids, Array(3).fill([width === 360 ? 2 : 4, 4]));
+    await check('home collections ' + width);
+    console.log('carousel and collections ok', width);
   }
 
   await p.setViewportSize({ width: 360, height: 800 });

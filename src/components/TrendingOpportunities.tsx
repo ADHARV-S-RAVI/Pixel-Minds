@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pause, Play, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { ArrowRight, ChevronLeft, ChevronRight } from './Icons';
 import type { Opp } from '../data';
 import { OppCard } from '../ui';
@@ -19,7 +19,7 @@ export function TrendingOpportunities({ opportunities, loading, failed }: Props)
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [steps, setSteps] = useState(1);
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [interacting, setInteracting] = useState(false);
   const [visible, setVisible] = useState(false);
   const count = opportunities.length;
@@ -56,7 +56,7 @@ export function TrendingOpportunities({ opportunities, loading, failed }: Props)
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setPaused(motion.matches);
+    const change = () => setReducedMotion(motion.matches);
     motion.addEventListener('change', change);
     return () => motion.removeEventListener('change', change);
   }, []);
@@ -79,7 +79,7 @@ export function TrendingOpportunities({ opportunities, loading, failed }: Props)
   }, [count]);
 
   useEffect(() => {
-    if (paused || interacting || !visible || count < 2 || steps < 2) return;
+    if (reducedMotion || interacting || !visible || count < 2 || steps < 2) return;
     const timer = window.setInterval(() => {
       if (
         track.current?.contains(document.activeElement) ||
@@ -89,7 +89,7 @@ export function TrendingOpportunities({ opportunities, loading, failed }: Props)
       goTo((index + 1) % steps);
     }, slideDelay);
     return () => window.clearInterval(timer);
-  }, [paused, interacting, visible, count, steps, index]);
+  }, [reducedMotion, interacting, visible, count, steps, index]);
 
   return (
     <section className="pm-trending" aria-labelledby="trending-title" aria-roledescription="carousel">
@@ -178,13 +178,6 @@ export function TrendingOpportunities({ opportunities, loading, failed }: Props)
             onClick={() => goTo((index + 1) % steps)}
           >
             <ChevronRight size={17} />
-          </button>
-          <button
-            type="button"
-            aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
-            onClick={() => setPaused((p) => !p)}
-          >
-            {paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
           </button>
         </div>
       )}

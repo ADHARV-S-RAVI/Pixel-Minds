@@ -249,7 +249,7 @@ export const ReferBtn: FC<{ title: string; path: string; className?: string }> =
   );
 };
 
-export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' }> = memo(({ o, variant = 'light' }) => {
+export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' | 'compact' }> = memo(({ o, variant = 'light' }) => {
   const { saved, toggle, share } = useApp();
   const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
@@ -263,6 +263,62 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' }> = 
       setShowAuthPrompt(true);
     }
   };
+
+  const dialogs = (
+    <>
+      {showReport && <ReportModal
+        isOpen
+        onClose={() => setShowReport(false)}
+        targetType="opportunity"
+        targetId={String(o.id)}
+        targetTitle={o.title}
+        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
+      />}
+      {showAuthPrompt && <AuthPromptModal
+        isOpen
+        onClose={() => setShowAuthPrompt(false)}
+        title="Login to continue browsing"
+        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
+        actionText="view full opportunity details"
+      />}
+    </>
+  );
+
+  if (variant === 'compact') {
+    const { Icon } = getCategoryMeta(o.cat);
+    const contest = o.cat === 'Hackathons' || o.cat === 'Competitions';
+    const reward = contest ? o.prize : o.stipend;
+    const closing = !o.isExpired && o.days > 0 && o.days <= 14;
+    return (
+      <article className="pm-compact" data-kind={o.cat}>
+        <div className="pm-compact-top">
+          <Icon size={16} />
+          <span className="line-clamp-2">{o.cat}</span>
+          <button type="button" aria-label={on ? 'Unsave' : 'Save'} aria-pressed={on} onClick={() => toggle(String(o.id))}>
+            <Bookmark size={17} fill={on ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+        {/* Preserve public contest links and the existing sign-in prompt for the other cards. */}
+        <Link to={'/opportunities/' + o.id} onClick={contest ? undefined : handleDetailClick}>
+          <h3 className="line-clamp-3">{o.title}</h3>
+          <p className="truncate">{o.org}</p>
+          <div className="pm-compact-facts">
+            <span><MapPin size={13} />{o.mode}</span>
+            <span className={closing || o.isExpired ? 'pm-soon' : ''}>
+              <Calendar size={13} />{o.isExpired ? 'Closed' : closing ? o.days + 'd left' : o.deadline}
+            </span>
+          </div>
+          {reward && <div className="pm-reward"><Trophy size={14} /><span className="truncate" title={reward}>{reward}</span></div>}
+          {!reward && o.skills.length > 0 && <div className="pm-skills truncate">{o.skills.slice(0, 2).join(' · ')}</div>}
+          <span className="pm-compact-foot">View details <ArrowRight size={14} /></span>
+        </Link>
+        <button type="button" aria-label="Report" title="Report Opportunity" onClick={() => setShowReport(true)}>
+          <Flag size={14} />
+        </button>
+        {dialogs}
+      </article>
+    );
+  }
 
   // Featured Opportunity Card matching original design
   if (variant === 'dark') {
@@ -375,21 +431,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' }> = 
           </button>
         </div>
 
-        <ReportModal
-          isOpen={showReport}
-          onClose={() => setShowReport(false)}
-          targetType="opportunity"
-          targetId={String(o.id)}
-          targetTitle={o.title}
-          targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
-        />
-        <AuthPromptModal
-          isOpen={showAuthPrompt}
-          onClose={() => setShowAuthPrompt(false)}
-          title="Login to continue browsing"
-          description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
-          actionText="view full opportunity details"
-        />
+        {dialogs}
       </div>
     );
   }
@@ -517,21 +559,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' }> = 
         </div>
       )}
 
-      <ReportModal
-        isOpen={showReport}
-        onClose={() => setShowReport(false)}
-        targetType="opportunity"
-        targetId={String(o.id)}
-        targetTitle={o.title}
-        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
-      />
-      <AuthPromptModal
-        isOpen={showAuthPrompt}
-        onClose={() => setShowAuthPrompt(false)}
-        title="Login to continue browsing"
-        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
-        actionText="view full opportunity details"
-      />
+      {dialogs}
     </div>
   );
 });

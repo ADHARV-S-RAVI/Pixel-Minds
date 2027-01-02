@@ -109,14 +109,6 @@
   width: 40px;
   border-radius: 50%;
 }
-.pm-slide-controls > button:last-child {
-  position: absolute;
-  right: 0;
-  background: #ffffff50;
-  width: 36px;
-  height: 36px;
-}
-.dark .pm-slide-controls > button:last-child { background: #ffffff15; }
 .pm-slide-controls > button:hover { background: #ffffff45; }
 .pm-slide-controls span {
   background: currentColor;
