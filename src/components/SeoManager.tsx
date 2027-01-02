@@ -51,17 +51,20 @@ export function applySeoMetadata(meta: SeoMetadata) {
   upsertMetaTag('name', 'robots', meta.robots);
   upsertCanonicalLink(meta.canonicalUrl);
 
+  const alt = meta.socialTitle ? meta.socialTitle + ' | Pixel Minds' : 'Pixel Minds | Discover. Connect. Build.';
+  upsertMetaTag('property', 'og:image:alt', alt);
+  upsertMetaTag('name', 'twitter:image:alt', alt);
   // Open Graph
   upsertMetaTag('property', 'og:type', meta.ogType);
   upsertMetaTag('property', 'og:url', meta.canonicalUrl);
-  upsertMetaTag('property', 'og:title', meta.title);
+  upsertMetaTag('property', 'og:title', meta.socialTitle || meta.title);
   upsertMetaTag('property', 'og:description', meta.description);
   upsertMetaTag('property', 'og:image', meta.image);
 
   // Twitter / X
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
   upsertMetaTag('name', 'twitter:url', meta.canonicalUrl);
-  upsertMetaTag('name', 'twitter:title', meta.title);
+  upsertMetaTag('name', 'twitter:title', meta.socialTitle || meta.title);
   upsertMetaTag('name', 'twitter:description', meta.description);
   upsertMetaTag('name', 'twitter:image', meta.image);
 

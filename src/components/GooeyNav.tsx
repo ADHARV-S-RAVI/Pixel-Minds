@@ -1,3 +1,4 @@
+import { Users } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useRef, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -233,6 +234,7 @@ const PRIMARY_ITEMS: NavItemDef[] = [
   { to: '/explore', label: 'Explore', icon: Compass, exact: false },
   { to: '/feed', label: 'Feed', icon: MessageSquare, exact: false },
   { to: '/opportunities', label: 'Opportunities', icon: Trophy, exact: false },
+  { to: '/find-team', label: 'Find a Team', icon: Users, exact: false },
   { to: '/opportunities?cat=Hackathons', label: 'Hackathons', icon: Rocket, exact: false },
   { to: '/opportunities?cat=Internships', label: 'Internships', icon: Briefcase, exact: false },
   { to: '/leaderboard', label: 'Leaderboard', icon: BarChart2, exact: false },

@@ -16,6 +16,7 @@ import { RouteSeoSync } from './components/SeoManager';
 import { isRecentlyCreatedAccount } from './utils/account';
 
 // Route Code-Splitting for secondary & heavy pages (GSAP, Auth Forms, Settings, Admin Login)
+const SquadUp = lazy(() => import('./pages/SquadUp'));
 const Explore = lazy(() => import('./pages/Explore').then(m => ({ default: m.Explore })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login })));
@@ -138,6 +139,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/explore" element={<Explore />} />
             <Route path="/opportunities" element={<Opportunities />} />
+            <Route path="/find-team" element={<SquadUp />} />
             <Route path="/opportunities/:id" element={<OppDetail />} />
             <Route
               path="/bookmarks"
