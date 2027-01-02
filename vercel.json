@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": { "api/opportunity.mjs": { "includeFiles": "dist/index.html" } },
   "rewrites": [
+    { "source": "/opportunities/:id(opp-[a-z]+-[0-9]+)", "destination": "/opportunities/:id/index.html" },
+    { "source": "/opportunities/:id", "destination": "/api/opportunity?id=:id" },
+    { "source": "/:page(explore|opportunities|feed|find-team|leaderboard|faq|support|privacy-policy|terms|profile)", "destination": "/:page/index.html" },
     {
       "source": "/((?!api(?:/|$)|[.]well-known(?:/|$)|.*[.][a-zA-Z0-9]+$).*)",
       "destination": "/index.html"

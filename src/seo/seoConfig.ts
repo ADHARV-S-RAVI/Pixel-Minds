@@ -1,5 +1,5 @@
 import { safeUrl } from '../utils/text';
-import { getPrimaryImageUrl } from '../services/storage';
+import { socialFields } from './social.mjs';
 
 export const SITE_URL = 'https://pixel-minds.tech';
 export const SITE_NAME = 'Pixel Minds';
@@ -8,6 +8,7 @@ export const DEFAULT_LOGO_URL = `${SITE_URL}/logo.png`;
 
 export interface SeoMetadata {
   title: string;
+  socialTitle?: string;
   description: string;
   canonicalUrl: string;
   robots: 'index, follow' | 'noindex, nofollow';
@@ -28,9 +29,9 @@ interface RouteSeoEntry {
 
 export const STATIC_ROUTE_SEO: Record<string, RouteSeoEntry> = {
   '/': {
-    title: 'Pixel Minds | Discover Hackathons, Internships & Opportunities',
+    title: 'Pixel Minds | Discover. Connect. Build.',
     description:
-      'Pixel Minds is the premier hub for students, engineers, and builders to discover verified hackathons, internships, fellowships, and launch-ready opportunities across India and globally.',
+      'Discover hackathons, internships, scholarships and tech opportunities. Connect with innovators, find teammates and build your future.',
     robots: 'index, follow',
     ogType: 'website',
     image: DEFAULT_OG_IMAGE,
@@ -50,6 +51,11 @@ export const STATIC_ROUTE_SEO: Record<string, RouteSeoEntry> = {
     robots: 'index, follow',
     ogType: 'website',
     breadcrumbLabel: 'Opportunities',
+  },
+  '/find-team': {
+    title: 'SquadUp | Find a Team on Pixel Minds',
+    description: 'Connect with developers, designers and innovators. Find teammates for hackathons, competitions and projects.',
+    breadcrumbLabel: 'SquadUp', robots: 'index, follow',
   },
   '/feed': {
     title: 'Community Feed | Pixel Minds',
@@ -246,15 +252,8 @@ export function buildOpportunitySeo(opp: {
   officialUrl?: string;
 }): SeoMetadata {
   const cleanTitle = opp.title?.trim() || 'Opportunity Details';
-  const cleanDesc =
-    (opp.description || '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 155) ||
-    `View details, eligibility, and application links for ${cleanTitle} on Pixel Minds.`;
+  const { summary: cleanDesc, image: validImage } = socialFields(cleanTitle, opp.description, opp.imageUrl);
   const canonicalUrl = `${SITE_URL}/opportunities/${encodeURIComponent(String(opp.id))}`;
-  const primaryImg = getPrimaryImageUrl(opp.imageUrl);
-  const validImage = primaryImg ? safeUrl(primaryImg) : null;
 
   const jsonLd: Array<Record<string, unknown>> = [
     buildBreadcrumbJsonLd([
@@ -316,6 +315,7 @@ export function buildOpportunitySeo(opp: {
 
   return {
     title: `${cleanTitle}${opp.org ? ` — ${opp.org}` : ''} | ${SITE_NAME}`,
+    socialTitle: cleanTitle,
     description: cleanDesc,
     canonicalUrl,
     robots: 'index, follow',

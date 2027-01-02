@@ -1015,6 +1015,8 @@ export type Database = {
       };
     };
     Functions: {
+      squad_read: { Args: { p_view: string; f?: Json; page_no?: number }; Returns: Json };
+      squad_action: { Args: { action: string; d: Json }; Returns: undefined };
       dismiss_my_notifications: {
         Args: { p_scope: string; p_id?: string };
         Returns: number;

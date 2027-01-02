@@ -1,3 +1,4 @@
+import {renderOpportunity} from '../src/seo/renderOpportunity.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -8,9 +9,9 @@ const DEFAULT_LOGO_URL = `${SITE_URL}/logo.png`;
 const PRERENDER_ROUTES = [
   {
     route: '/',
-    title: 'Pixel Minds | Discover Hackathons, Internships & Opportunities',
+    title: 'Pixel Minds | Discover. Connect. Build.',
     description:
-      'Pixel Minds is the premier hub for students, engineers, and builders to discover verified hackathons, internships, fellowships, and launch-ready opportunities across India and globally.',
+      'Discover hackathons, internships, scholarships and tech opportunities. Connect with innovators, find teammates and build your future.',
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -46,6 +47,8 @@ const PRERENDER_ROUTES = [
       'Search and filter live verified hackathons, internships, coding competitions, and fellowships for students and builders.',
     breadcrumb: 'Opportunities',
   },
+  { route: '/find-team', title: 'SquadUp | Find a Team on Pixel Minds', description: 'Connect with developers, designers and innovators. Find teammates for hackathons, competitions and projects.', breadcrumb: 'SquadUp' },
+  { route: '/profile', title: 'Member profile | Pixel Minds', description: 'Discover the Pixel Minds community.', private: true },
   {
     route: '/feed',
     title: 'Community Feed | Pixel Minds',
@@ -146,7 +149,7 @@ export function injectSeoIntoHtml(html, entry) {
     out = out.replace(/<\/head>/i, `  ${jsonLdScript}\n  </head>`);
   }
 
-  return out;
+  return entry.private ? out.replace('content="index, follow"', 'content="noindex, nofollow"') : out;
 }
 
 const distDir = path.resolve(process.cwd(), 'dist');
@@ -162,6 +165,16 @@ if (fs.existsSync(templatePath)) {
         : path.join(distDir, entry.route.slice(1), 'index.html');
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, rendered, 'utf8');
+  }
+  // Older public examples live in the app bundle, outside Supabase.
+  const { tsImport } = await import('tsx/esm/api');
+  const { VERIFIED_OPPORTUNITIES } = await tsImport('../src/data/verifiedOpportunities.ts', import.meta.url);
+  for (const record of VERIFIED_OPPORTUNITIES) {
+    const directory = path.join(distDir, 'opportunities', record.id);
+    fs.mkdirSync(directory, {recursive:true});
+    fs.writeFileSync(path.join(directory, 'index.html'),renderOpportunity(templateHtml, record.id, {
+      title: record.title, description:record.description, image_url:record.imageUrl
+    }));
   }
   console.log(`[prerender-seo] Generated SEO HTML for ${PRERENDER_ROUTES.length} public routes.`);
 }

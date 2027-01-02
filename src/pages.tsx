@@ -1,3 +1,4 @@
+import { HackathonTeams } from './components/HackathonTeams';
 import { AdSettings, Advertisement } from './components/Advertising';
 import { ApprovalAmount, ReferralAmount } from './contexts/Rewards';
 import { useRecommendationPool } from './components/useRecommendationPool';
@@ -786,11 +787,16 @@ export function Opportunities() {
           </p>
         </div>
 
-        <Link to="/submit" className="shrink-0">
-          <Btn className="!text-xs !py-2 !px-3.5 sm:!py-2.5 sm:!px-4">
-            + Share Opportunity
-          </Btn>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link to="/find-team" className="lg:hidden inline-flex gap-1 items-center text-sm font-bold text-blue-700 dark:text-sky-300 min-h-11">
+            <U size={17}/> Find a Team
+          </Link>
+          <Link to="/submit" className="shrink-0">
+            <Btn className="!text-xs !py-2 !px-3.5 sm:!py-2.5 sm:!px-4">
+              + Share Opportunity
+            </Btn>
+          </Link>
+        </div>
       </div>
 
       {/* Active Search Query Indicator (Main Search Bar in Header drives this) */}
@@ -1355,6 +1361,7 @@ export function OppDetail() {
         </aside>
       </div>
 
+      {/^hackathons?$/i.test(o.cat) && <HackathonTeams key={o.id} id={String(o.id)} />}
       <Advertisement key={o.id} placement="detail" />
 
       {/* Related Opportunities */}
