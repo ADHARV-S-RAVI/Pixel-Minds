@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { Navigate, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Layout } from './ui';
-import { Landing, Opportunities, OppDetail, Feed, Profile, Leaderboard, Admin, FAQ, Support } from './pages';
+import { Landing, Opportunities, OppDetail, Feed, Profile, Leaderboard, FAQ, Support } from './pages';
 import { InstallPage, PwaSuggestion } from './components/InstallApp';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
@@ -23,6 +23,7 @@ const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login }
 const Signup = lazy(() => import('./pages/Signup').then(m => ({ default: m.Signup })));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword').then(m => ({ default: m.ForgotPassword })));
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then(m => ({ default: m.ResetPassword })));
+const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })));
 const AdminLogin = lazy(() => import('./pages/AdminLogin').then(m => ({ default: m.AdminLogin })));
 const Applications = lazy(() => import('./pages/Applications').then(m => ({ default: m.Applications })));
 const Notifications = lazy(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));

@@ -114,7 +114,7 @@ describe('Phase 4: Admin Post Permissions, Feed Filter Bar & Modern Report Suite
 
   describe('3. Admin Dashboard Moderation: Can Create Posts, Can Delete, Cannot Edit Other Posts', () => {
     it('verifies the Admin Community Posts table has Delete action but NO Edit action for other posts', () => {
-      const pagesFile = readFileSync(resolve(process.cwd(), 'src/pages.tsx'), 'utf-8');
+      const pagesFile = readFileSync(resolve(process.cwd(), 'src/pages/Admin.tsx'), 'utf-8');
 
       // Delete button must exist in admin community posts
       assert.strictEqual(pagesFile.includes('handleDeletePost(p.id)'), true);
@@ -125,7 +125,7 @@ describe('Phase 4: Admin Post Permissions, Feed Filter Bar & Modern Report Suite
     });
 
     it('verifies Admin Community Posts tab allows admins to create posts', () => {
-      const pagesFile = readFileSync(resolve(process.cwd(), 'src/pages.tsx'), 'utf-8');
+      const pagesFile = readFileSync(resolve(process.cwd(), 'src/pages/Admin.tsx'), 'utf-8');
 
       assert.strictEqual(pagesFile.includes('+ Create Community Post'), true);
       assert.strictEqual(pagesFile.includes('handleCreatePost'), true);
