@@ -1,0 +1,125 @@
+/* The compact cover keeps both actions and the illustration above Trending. */
+@media (max-width: 767px) {
+  .home-hero.pm-glass {
+    padding: clamp(16px, 5vw, 28px);
+    background: radial-gradient(ellipse at 86% 32%, #a4d6ff 0%, transparent 54%),
+      linear-gradient(118deg, #f9fdff 8%, #eef4ff 56%, #d9dfff);
+    box-shadow: inset 0 1px 3px white, 0 10px 26px -10px #16367536;
+  }
+  .dark .home-hero.pm-glass {
+    background: radial-gradient(ellipse at 86% 32%, #163d86 0%, transparent 54%),
+      linear-gradient(125deg, #15213b, #09172e);
+    box-shadow: 0 10px 26px -10px #01051480;
+  }
+  .home-hero h1 {
+    font-size: clamp(22px, 6.8vw, 36px);
+    letter-spacing: -.045em;
+  }
+  .home-hero p { width: 58%; line-height: 1.5; }
+  .home-hero-art {
+    width: min(48%, 215px);
+    top: 50%;
+    right: -6%;
+    transform: translateY(-50%);
+  }
+}
+@media (min-width: 540px) and (max-width: 767px) {
+  .home-hero-art { right: 0; top: 65%; }
+  .home-hero p { max-width: 270px; }
+}
+.feed-squad-link {
+  background: radial-gradient(ellipse at 100% 50%, #bae2ff 0%, transparent 65%),
+    linear-gradient(120deg, #fbfdff, #e2edff);
+  box-shadow: 0 8px 22px -9px #21518835;
+  border: 1px solid #ffffffd9;
+}
+.dark .feed-squad-link {
+  background: linear-gradient(110deg, #11213c, #173664);
+  border-color: #ffffff26;
+  color: #f1f5ff;
+}
+
+.pm-trending {
+  container-type: inline-size;
+  min-width: 0;
+}
+.pm-trending-track {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 16px;
+  scroll-snap-type: x mandatory;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: 22px;
+}
+.pm-trending-track > div {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pm-trending-track { scroll-behavior: smooth; }
+}
+@container (min-width: 540px) {
+  .pm-trending-track:has(> :nth-child(3)) { grid-auto-columns: calc((100% - 16px) / 2); }
+}
+@container (min-width: 845px) {
+  .pm-trending-track:has(> :nth-child(4)) { grid-auto-columns: calc((100% - 32px) / 3); }
+}
+.pm-trending .pm-glass-card[data-category] {
+  min-height: 0;
+  background: linear-gradient(128deg, #ffffff 12%, #f7fbff 60%, var(--wash, #dceaff));
+  box-shadow: inset 0 1px 3px #ffffff;
+  padding: 16px 18px 8px;
+  overflow-wrap: anywhere;
+}
+.pm-trending [data-category="Internships"] { --wash: #cef8ed; }
+.pm-trending [data-category="Scholarships"] { --wash: #ffedcd; }
+.pm-trending [data-category="Events"] { --wash: #e3ddff; }
+.dark .pm-trending .pm-glass-card[data-category] {
+  background: linear-gradient(120deg, #16263e, #14233a 65%, #1c3152);
+  box-shadow: inset 0 1px 2px #ffffff0a;
+}
+.pm-trending-track h3 {
+  font: 700 18px/1.3 var(--font-display);
+  letter-spacing: -.02em;
+}
+.pm-trending-track p { font-size: 13px; }
+.pm-trending-track button { width: 36px; height: 36px; }
+.pm-trending-track button svg { width: 16px; height: 16px; }
+.pm-slide-controls {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: #203959;
+}
+.dark .pm-slide-controls { color: #e7f2ff; }
+.pm-slide-controls button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  height: 42px;
+  width: 24px;
+}
+.pm-slide-controls > button {
+  width: 40px;
+  border-radius: 50%;
+}
+.pm-slide-controls > button:hover { background: #ffffff45; }
+.pm-slide-controls span {
+  background: currentColor;
+  opacity: .38;
+  height: 7px;
+  width: 7px;
+  border-radius: 10px;
+}
+.pm-slide-controls [aria-current] span {
+  width: 22px;
+  background: #205de9;
+  opacity: 1;
+}
+.dark .pm-slide-controls [aria-current] span { background: #75c3ff; }

@@ -249,7 +249,7 @@ export const ReferBtn: FC<{ title: string; path: string; className?: string }> =
   );
 };
 
-export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, variant = 'light' }) => {
+export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' | 'trending' | 'compact' }> = memo(({ o, variant = 'light' }) => {
   const { saved, toggle, share } = useApp();
   const { user } = useAuth();
   const [showReport, setShowReport] = useState(false);
@@ -263,6 +263,62 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
       setShowAuthPrompt(true);
     }
   };
+
+  const dialogs = (
+    <>
+      {showReport && <ReportModal
+        isOpen
+        onClose={() => setShowReport(false)}
+        targetType="opportunity"
+        targetId={String(o.id)}
+        targetTitle={o.title}
+        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
+      />}
+      {showAuthPrompt && <AuthPromptModal
+        isOpen
+        onClose={() => setShowAuthPrompt(false)}
+        title="Login to continue browsing"
+        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
+        actionText="view full opportunity details"
+      />}
+    </>
+  );
+
+  if (variant === 'compact') {
+    const { Icon } = getCategoryMeta(o.cat);
+    const contest = o.cat === 'Hackathons' || o.cat === 'Competitions';
+    const reward = contest ? o.prize : o.stipend;
+    const closing = !o.isExpired && o.days > 0 && o.days <= 14;
+    return (
+      <article className="pm-compact" data-kind={o.cat}>
+        <div className="pm-compact-top">
+          <Icon size={16} />
+          <span className="line-clamp-2">{o.cat}</span>
+          <button type="button" aria-label={on ? 'Unsave' : 'Save'} aria-pressed={on} onClick={() => toggle(String(o.id))}>
+            <Bookmark size={17} fill={on ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+        {/* Preserve public contest links and the existing sign-in prompt for the other cards. */}
+        <Link to={'/opportunities/' + o.id} onClick={contest ? undefined : handleDetailClick}>
+          <h3 className="line-clamp-3">{o.title}</h3>
+          <p className="truncate">{o.org}</p>
+          <div className="pm-compact-facts">
+            <span><MapPin size={13} />{o.mode}</span>
+            <span className={closing || o.isExpired ? 'pm-soon' : ''}>
+              <Calendar size={13} />{o.isExpired ? 'Closed' : closing ? o.days + 'd left' : o.deadline}
+            </span>
+          </div>
+          {reward && <div className="pm-reward"><Trophy size={14} /><span className="truncate" title={reward}>{reward}</span></div>}
+          {!reward && o.skills.length > 0 && <div className="pm-skills truncate">{o.skills.slice(0, 2).join(' · ')}</div>}
+          <span className="pm-compact-foot">View details <ArrowRight size={14} /></span>
+        </Link>
+        <button type="button" aria-label="Report" title="Report Opportunity" onClick={() => setShowReport(true)}>
+          <Flag size={14} />
+        </button>
+        {dialogs}
+      </article>
+    );
+  }
 
   // Featured Opportunity Card matching original design
   if (variant === 'dark') {
@@ -375,53 +431,39 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
           </button>
         </div>
 
-        <ReportModal
-          isOpen={showReport}
-          onClose={() => setShowReport(false)}
-          targetType="opportunity"
-          targetId={String(o.id)}
-          targetTitle={o.title}
-          targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
-        />
-        <AuthPromptModal
-          isOpen={showAuthPrompt}
-          onClose={() => setShowAuthPrompt(false)}
-          title="Login to continue browsing"
-          description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
-          actionText="view full opportunity details"
-        />
+        {dialogs}
       </div>
     );
   }
 
-  // Light variant matching reference "Trending Opportunities"
+  const trending = variant === 'trending';
   const isHackathon = o.cat.toLowerCase().includes('hackathon');
   const isInternship = o.cat.toLowerCase().includes('internship');
   const isScholarship = o.cat.toLowerCase().includes('scholarship');
 
   return (
-    <div className="group relative flex flex-col justify-between rounded-[22px] pm-glass-card p-4 sm:p-5 text-[#0e1b33] overflow-hidden min-h-[220px] h-full max-w-full">
+    <div data-category={trending ? o.cat : undefined} className="group relative flex flex-col justify-between rounded-[22px] pm-glass-card p-4 sm:p-5 text-[#0e1b33] overflow-hidden min-h-[220px] h-full max-w-full">
       <div>
         {/* Top Header: Category Tag & Save Bookmark */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
           {isHackathon ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/90 dark:bg-sky-500/15 border border-blue-200/80 dark:border-sky-400/30 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:text-sky-300">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-blue-100/90 dark:bg-sky-500/15 border border-blue-200/80 dark:border-sky-400/30 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:text-sky-300">
               <Code2 size={12} className="text-blue-600 shrink-0" />
               <span>Hackathon</span>
             </span>
           ) : isInternship ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 border border-emerald-200/80 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-emerald-100/90 border border-emerald-200/80 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
               <Briefcase size={12} className="text-emerald-600 shrink-0" />
               <span>Internship</span>
             </span>
           ) : isScholarship ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-amber-100/90 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
               <GraduationCap size={12} className="text-amber-600 shrink-0" />
               <span>Scholarship</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 dark:bg-indigo-500/15 border border-slate-200/80 dark:border-indigo-400/30 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-indigo-200">
-              <span>{o.cat}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-slate-100/90 dark:bg-indigo-500/15 border border-slate-200/80 dark:border-indigo-400/30 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:text-indigo-200">
+              <span className="truncate">{o.cat}</span>
             </span>
           )}
 
@@ -477,7 +519,7 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
               )}
             </span>
           </span>
-          <span className="flex items-center gap-1.5 shrink-0">
+          <span className="flex items-center gap-1.5 min-w-0 [overflow-wrap:anywhere]">
             <MapPin size={13} className="text-slate-400" />
             <span>{o.mode}</span>
           </span>
@@ -485,34 +527,39 @@ export const OppCard: FC<{ o: Opp; variant?: 'light' | 'dark' }> = memo(({ o, va
       </div>
 
       {/* Skill Tags */}
-      <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-200/50">
-        {o.skills.slice(0, 3).map((s) => (
-          <span key={s} className="rounded-lg bg-white/90 border border-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 shadow-2xs">
-            {s}
-          </span>
-        ))}
-        {o.skills.length > 3 && (
-          <span className="text-[10px] text-slate-400 font-medium self-center">
-            +{o.skills.length - 3}
-          </span>
-        )}
-      </div>
+      {trending ? (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 dark:border-white/10 mt-3 pt-1.5">
+          <div className="flex min-w-0 gap-1.5">
+            {o.skills.slice(0, 2).map(skill => (
+              <span key={skill} className="truncate rounded-lg bg-slate-100 dark:bg-white/10 px-2 py-1 text-xs font-medium text-slate-600">
+                {skill}
+              </span>
+            ))}
+          </div>
+          <Link
+            to={'/opportunities/' + o.id}
+            onClick={handleDetailClick}
+            className="flex min-h-10 shrink-0 items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
+          >
+            View details <ArrowRight size={14} />
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-200/50">
+          {o.skills.slice(0, 3).map((s) => (
+            <span key={s} className="rounded-lg bg-white/90 border border-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 shadow-2xs">
+              {s}
+            </span>
+          ))}
+          {o.skills.length > 3 && (
+            <span className="text-[10px] text-slate-400 font-medium self-center">
+              +{o.skills.length - 3}
+            </span>
+          )}
+        </div>
+      )}
 
-      <ReportModal
-        isOpen={showReport}
-        onClose={() => setShowReport(false)}
-        targetType="opportunity"
-        targetId={String(o.id)}
-        targetTitle={o.title}
-        targetContent={`${o.org} · ${o.cat} · ${o.description || ''}`}
-      />
-      <AuthPromptModal
-        isOpen={showAuthPrompt}
-        onClose={() => setShowAuthPrompt(false)}
-        title="Login to continue browsing"
-        description="Sign in or create a free Pixel Minds account to view full opportunity details and apply."
-        actionText="view full opportunity details"
-      />
+      {dialogs}
     </div>
   );
 });

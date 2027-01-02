@@ -45,7 +45,7 @@ const sanitizeDisplayName = (rawName?: string | null): string => {
 export const getRecentPlatformActivities = async (limit = 4): Promise<RecentActivityItem[]> => {
   const activities: RecentActivityItem[] = [];
 
-  try {
+  const loadOpportunities = async () => {
     // 1. Fetch recent published opportunities
     const { data: opps } = await supabase
       .from('opportunities')
@@ -68,11 +68,9 @@ export const getRecentPlatformActivities = async (limit = 4): Promise<RecentActi
         });
       }
     }
-  } catch (err) {
-    console.warn('[getRecentPlatformActivities] Opportunities query note:', err);
-  }
+  };
 
-  try {
+  const loadPosts = async () => {
     // 2. Fetch recent community posts
     const { data: posts } = await supabase
       .from('community_posts')
@@ -95,11 +93,9 @@ export const getRecentPlatformActivities = async (limit = 4): Promise<RecentActi
         });
       }
     }
-  } catch (err) {
-    console.warn('[getRecentPlatformActivities] Community posts query note:', err);
-  }
+  };
 
-  try {
+  const loadMembers = async () => {
     // 3. Fetch recent member signups (via secure public_profiles view)
     const { data: members } = await (supabase as any)
       .from('public_profiles')
@@ -121,11 +117,14 @@ export const getRecentPlatformActivities = async (limit = 4): Promise<RecentActi
         });
       }
     }
-  } catch (err) {
-    console.warn('[getRecentPlatformActivities] Profiles query note:', err);
+  };
+
+  // Independent sources can load concurrently. Keep any successful results.
+  const results = await Promise.allSettled([loadOpportunities(), loadPosts(), loadMembers()]);
+  for (const result of results) {
+    if (result.status === 'rejected') console.warn('[getRecentPlatformActivities]', result.reason);
   }
 
-  // Sort combined genuine activities descending by timestamp
   activities.sort((a, b) => b.timestamp - a.timestamp);
 
   // Return requested limit
